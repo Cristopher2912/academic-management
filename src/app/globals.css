@@ -1,0 +1,40 @@
+/* Estilos globales – Tailwind CSS v4 (configuración CSS-first).
+   Milisen amplía los tokens del sistema de diseño en su paquete. */
+@import "tailwindcss";
+
+/* Modo oscuro controlado por la clase .dark en <html> (se activa desde el store de Zustand). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Tokens base de diseño: se convierten en clases como bg-brand-700 o text-text. */
+@theme {
+  --color-brand-50: #eef5fb;
+  --color-brand-100: #dceaf3;
+  --color-brand-500: #2b6ca3;
+  --color-brand-700: #114068; /* color institucional, contraste 10.7:1 sobre blanco */
+  --color-brand-900: #0a2740;
+  --color-text: #1e2b37;
+  --color-muted: #5b6b7a;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #f3f7fa;
+  --color-danger: #b42318;
+  --color-success: #1a7f37;
+  --radius-card: 0.75rem;
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+html { color-scheme: light; }
+html.dark { color-scheme: dark; }
+
+body {
+  @apply bg-surface-subtle text-text antialiased dark:bg-slate-950 dark:text-slate-100;
+}
+
+/* Foco visible para navegación con teclado (WCAG 2.2). */
+:focus-visible {
+  outline: 2px solid var(--color-brand-500);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
