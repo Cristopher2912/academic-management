@@ -14,6 +14,11 @@ type Opcion = { id: string; nombre: string; codigo?: string };
 
 export function TabMatriculas() {
   const periodo = useUI((s) => s.periodo); // estado global: el periodo elegido en la cabecera
+  // Cada periodo empieza en página 1 y sin los filtros del periodo anterior.
+  return <ListadoMatriculas key={periodo} periodo={periodo} />;
+}
+
+function ListadoMatriculas({ periodo }: { periodo: string }) {
   const [q, setQ] = useState("");
   const [materiaId, setMateriaId] = useState("");
   const [page, setPage] = useState(1);

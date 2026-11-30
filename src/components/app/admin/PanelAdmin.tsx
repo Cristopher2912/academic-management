@@ -25,9 +25,12 @@ export function PanelAdmin() {
 
   // Pestañas accesibles: role="tablist" y flechas izquierda/derecha para moverse con el teclado.
   const alTeclado = (e: React.KeyboardEvent) => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    e.preventDefault();
     const i = pestañas.findIndex((p) => p.id === activa);
-    if (e.key === "ArrowRight") setActiva(pestañas[(i + 1) % pestañas.length].id);
-    if (e.key === "ArrowLeft") setActiva(pestañas[(i - 1 + pestañas.length) % pestañas.length].id);
+    const siguiente = pestañas[(i + (e.key === "ArrowRight" ? 1 : -1) + pestañas.length) % pestañas.length].id;
+    setActiva(siguiente);
+    e.currentTarget.querySelector<HTMLButtonElement>(`#tab-${siguiente}`)?.focus();
   };
 
   return (

@@ -11,6 +11,7 @@ import bcrypt from "bcryptjs";
 import { authConfig } from "./auth.config";
 import { db } from "@/lib/db";
 import { loginSchema } from "@/lib/validation/auth";
+import { consultarLimite, ipDeCabeceras, limitar } from "@/server/rate-limit";
 
 // Hash de relleno: si el correo no existe se compara igual contra él,
 // así la respuesta tarda lo mismo y no se puede adivinar qué correos existen.
@@ -24,13 +25,22 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         email: { label: "Correo", type: "email" },
         password: { label: "Contraseña", type: "password" },
       },
-      async authorize(credentials) {
+      async authorize(credentials, request) {
+        // Se aplica también al callback HTTP de Auth.js, no solo al formulario.
+        const clave = `login:${ipDeCabeceras(request.headers)}`;
+        if (consultarLimite(clave, 5).bloqueado) return null;
         const datos = loginSchema.safeParse(credentials);
-        if (!datos.success) return null;
+        if (!datos.success) {
+          limitar(clave, 5, 60_000);
+          return null;
+        }
 
         const usuario = await db.user.findUnique({ where: { email: datos.data.email } });
         const coincide = await bcrypt.compare(datos.data.password, usuario?.passwordHash ?? HASH_DE_RELLENO);
-        if (!usuario || !coincide || !usuario.activo) return null;
+        if (!usuario || !coincide || !usuario.activo) {
+          limitar(clave, 5, 60_000);
+          return null;
+        }
 
         return { id: usuario.id, name: usuario.nombre, email: usuario.email, rol: usuario.rol };
       },

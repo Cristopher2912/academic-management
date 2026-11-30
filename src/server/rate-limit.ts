@@ -25,6 +25,14 @@ export function limitar(clave: string, maximo: number, ventanaMs: number) {
   };
 }
 
+/** Consulta si una clave está bloqueada SIN sumar un intento (para contar solo los fallos del login). */
+export function consultarLimite(clave: string, maximo: number) {
+  const ahora = Date.now();
+  const actual = registros.get(clave);
+  if (!actual || actual.reinicio <= ahora) return { bloqueado: false, reintentarEn: 0 };
+  return { bloqueado: actual.conteo >= maximo, reintentarEn: Math.ceil((actual.reinicio - ahora) / 1000) };
+}
+
 /** Obtiene la IP del cliente desde las cabeceras del proxy/CDN. */
 export function ipDeCabeceras(h: Headers) {
   return h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || "local";

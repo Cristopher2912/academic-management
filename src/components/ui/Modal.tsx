@@ -1,6 +1,6 @@
 "use client";
 // Modal con el elemento nativo <dialog>: el navegador gestiona el foco, Escape cierra y el fondo queda inerte.
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 
 export function Modal({
   abierto,
@@ -14,6 +14,7 @@ export function Modal({
   children: React.ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const tituloId = useId();
 
   useEffect(() => {
     const dialogo = ref.current;
@@ -26,11 +27,11 @@ export function Modal({
     <dialog
       ref={ref}
       onClose={onCerrar}
-      aria-labelledby="modal-titulo"
+      aria-labelledby={tituloId}
       className="m-auto w-[min(100%-2rem,32rem)] rounded-card border border-border bg-surface p-0 text-text shadow-xl backdrop:bg-black/50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
     >
       <div className="flex items-center justify-between border-b border-border px-5 py-4 dark:border-slate-700">
-        <h2 id="modal-titulo" className="text-lg font-semibold">
+        <h2 id={tituloId} className="text-lg font-semibold">
           {titulo}
         </h2>
         <button onClick={onCerrar} aria-label="Cerrar" className="min-h-touch min-w-touch rounded-control hover:bg-surface-subtle dark:hover:bg-slate-800">

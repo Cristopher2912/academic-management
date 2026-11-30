@@ -38,8 +38,9 @@ export function CampanaNotificaciones() {
   );
 
   const marcarLeidas = useMutation({
-    mutationFn: (ids: string[]) => enviarJson("/api/notificaciones", "PATCH", { ids }),
+    mutationFn: () => enviarJson("/api/notificaciones", "PATCH", { todas: true }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["notificaciones"] }),
+    onError: (error) => toast(error.message, "error"),
   });
 
   const sinLeer = data?.sinLeer ?? 0;
@@ -71,7 +72,8 @@ export function CampanaNotificaciones() {
             {sinLeer > 0 && (
               <button
                 className="text-sm text-brand-700 underline dark:text-brand-100"
-                onClick={() => marcarLeidas.mutate(data!.datos.filter((n) => !n.leida).map((n) => n.id))}
+                onClick={() => marcarLeidas.mutate()}
+                disabled={marcarLeidas.isPending}
               >
                 Marcar leídas
               </button>
