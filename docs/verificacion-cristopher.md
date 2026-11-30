@@ -1,66 +1,91 @@
-# Verificación de los paquetes de Cristopher
+# Verificación de la entrega de Cristopher
 
-## Alcance
+## Estado
 
-El paquete 1 se publica en `main`. El paquete 6 se prepara en `cristopher/renderizado`
-y permanece en un Pull Request en borrador hasta integrar los paquetes 2, 3, 4 y 5.
-No se incorporó a esta rama código asignado a otros integrantes.
+La entrega técnica de los paquetes 1 y 6 está integrada y verificada en la rama
+`cristopher/renderizado`. La rama incluye las dependencias originales del ZIP y
+las correcciones necesarias para que la aplicación completa se pueda ejecutar.
+La aprobación de un compañero y la defensa individual corresponden al grupo.
 
-Para comprobar las dependencias antes de que el grupo publique sus aportes se armó
-una copia local independiente con los paquetes originales 1 a 6 y PostgreSQL temporal.
-Las comprobaciones de integración que siguen corresponden a esa copia, no a `main`.
-No se modificaron los archivos originales de los compañeros para conseguir estos resultados.
+## Procedencia e integración
 
-## Resultados comprobados
+- Los dos commits iniciales del paquete 1 están en `main`.
+- Se conservan los seis commits previstos del paquete 6.
+- Los paquetes originales 2 a 5 se incorporaron en un commit de soporte separado,
+  con las responsabilidades de sus autores documentadas en los archivos.
+- Las correcciones de integración se registran como cambios de Cristopher;
+  no se crearon commits con identidades de Sarith, Milisen o Kevin.
+- Se incorporaron las pruebas originales y la corrección inicial de login del
+  paquete 7, y se añadieron regresiones específicas de esta entrega.
+
+## Comprobaciones aprobadas
 
 | Comprobación | Resultado |
 | --- | --- |
-| Paquete 1: `npm run lint` | Correcto |
-| Paquete 1: `npm run typecheck` | Correcto |
-| Paquete 1: `npm run build` | Correcto |
-| Página inicial del paquete 1 en producción | HTTP 200 y contenido esperado |
-| ESLint sobre los 23 archivos TS/TSX del paquete 6, sin Jamstack | Correcto |
-| Inicio, carreras, anuncios y API pública en la copia integrada | HTTP 200 |
-| Acceso a `/admin` sin sesión | Redirección a `/login` |
-| Sesiones de administrador, docente y estudiante | Correcto con cuentas de prueba |
-| Dashboard y panel de administrador | HTTP 200 y contenido esperado |
-| Notas del estudiante | HTTP 200, contenido SSR presente |
-| Consulta de usuarios como estudiante | HTTP 403 |
-| Listado, búsqueda por Juan, filtro de estudiantes y paginación | Respuestas correctas de la API usada por el panel |
-| Registro de nota por docente | HTTP 201 |
-| Notificación WebSocket al estudiante al registrar esa nota | Recibida |
-| Inicio en vista móvil | Revisado en navegador |
-| Modo oscuro | Cambio visible y persistente después de recargar |
-| Jamstack: instalación, tipos, build y exportación estática | Correcto, consumiendo la API real de la copia local |
-| Jamstack: HTML exportado y recursos `_next` | Presentes, con el catálogo de materias |
+| `npm run lint` | Sin errores |
+| `npm run typecheck` | Sin errores |
+| Compilación de producción de Next.js | Correcta, sin omitir errores de tipos |
+| `npm test` | 28 pruebas unitarias aprobadas |
+| Suite completa de Playwright en producción | 28 pruebas aprobadas |
+| Migración inicial sobre PostgreSQL vacío | Aplicada correctamente |
+| Seed sobre la base creada mediante migración | 24 usuarios, 6 materias, 80 matrículas, 160 notas y 640 asistencias |
+| Jamstack con API local real | Build, tipos y exportación estática correctos |
 
-Las comprobaciones HTTP de las pantallas privadas y de sus servicios no sustituyen
-una prueba completa de todos los clics y formularios en el navegador.
+La ejecución completa de navegador quedó registrada en
+[evidencias/pruebas-e2e.txt](evidencias/pruebas-e2e.txt).
 
-## Incidencias del conjunto original
+## Flujos comprobados en navegador
 
-Al instalar las versiones resueltas por el lockfile y compilar la copia con los paquetes
-1 a 6, aparecen errores en archivos de apoyo:
+- Inicio y cierre de sesión; formularios con errores accesibles.
+- Dashboard, registro de nota y confirmación al docente.
+- Panel CSR: búsqueda, filtros, paginación, creación, desactivación y eliminación de usuario.
+- Cambio de periodo, incluida la regresión al cambiar desde la segunda página.
+- Campana WebSocket, recepción de nota y marcado como leído.
+- Marcado de más de 20 avisos sin modificar los de otro usuario.
+- Pestañas con flechas y traslado correcto del foco; títulos únicos de los diálogos.
+- Vista móvil con tarjetas y modo oscuro persistente.
+- Permisos 403, validación del servidor, JSON mal formado, búsqueda con payload de inyección,
+  firma de webhook, cabeceras y cookies de sesión.
+- Bloqueo por contraseñas incorrectas tanto desde la interfaz como desde el callback de Auth.js.
 
-| Responsable según el reparto | Archivo | Incidencia observada |
-| --- | --- | --- |
-| Milisen | `src/app/(app)/demo/formik/Comparacion.tsx` | ESLint `react-hooks/refs`: lectura y modificación de `ref.current` durante el render del contador. |
-| Milisen | `src/app/(app)/demo/mui/DemoMui.tsx` | Props de estilos de `Stack`, `Typography` y `Box` rechazadas por los tipos de la versión instalada de MUI. |
-| Sarith | `src/app/api/graphql/route.ts` | Tipos de contexto de Yoga incompatibles y parámetro `addValidationRule` sin tipo inferido. |
-| Kevin | `src/auth.config.ts` | `token.id` y `token.rol` no se pueden asignar con los tipos inferidos actuales. |
+## Renderizado y demostración
 
-La compilación de producción del conjunto no terminó correctamente por esos errores.
-No se desactivaron la comprobación de tipos ni las reglas de lint para ocultarlos.
+- **SSG:** `/carreras` conserva su hora al recargar. El manifiesto de producción
+  registra `initialRevalidateSeconds: false` y el build genera los slugs de carreras.
+- **ISR:** `/anuncios` usa revalidación de 60 segundos. Publicar un anuncio como
+  administrador actualiza la página pública sin volver a compilar.
+- **SSR:** la etiqueta de `/estudiante/notas` cambia entre peticiones autenticadas.
+- **CSR:** los flujos del administrador consultan la API y actualizan las tablas.
+- **Jamstack:** se exporta el catálogo con datos de `/api/public/materias` a `jamstack/out/`.
 
-## Pendiente para cerrar el paquete 6
+## Correcciones verificadas
 
-1. Integrar en `main` los paquetes 2 a 5, cada uno con su autor y revisión.
-2. Resolver las incidencias de integración y actualizar esta rama desde `main`.
-3. Repetir lint, tipos y build sobre el conjunto real publicado.
-4. Demostrar SSG e ISR en producción: hora fija de carreras y actualización de anuncios
-   tras publicar uno como administrador. Estas dos pruebas quedan pendientes.
-5. Completar la revisión de todas las interacciones del panel en móvil y escritorio,
-   incluido el cambio de periodo y la campana en el navegador.
-6. Solicitar revisión a otro integrante antes de integrar el Pull Request.
+1. Estilos de MUI trasladados a `sx`, compatibles con sus tipos instalados.
+2. Contexto y plugin de GraphQL Yoga tipados explícitamente.
+3. Claims del JWT comprobados antes de exponer id y rol en la sesión.
+4. Contador de la demo Formik actualizado después del render.
+5. Diálogos con `useId` y pestañas que trasladan el foco con las flechas.
+6. Campana con operación autenticada para marcar todas las pendientes propias.
+7. Paginación reiniciada al cambiar el periodo académico.
+8. Límite de login aplicado en `authorize`, también al callback HTTP; no cuenta accesos correctos.
+9. E2E inicia producción nueva y toma el origen de `E2E_BASE_URL` o `AUTH_URL`.
 
-Los secretos de prueba se guardaron únicamente en archivos `.env` locales excluidos de Git.
+La segunda revisión de código no encontró regresiones importantes en estas correcciones.
+Las pruebas se ejecutaron sobre PostgreSQL local y datos de demostración; esto no constituye
+una auditoría exhaustiva de seguridad ni una comprobación de infraestructura remota.
+
+## Capturas
+
+- [Panel móvil en modo oscuro](evidencias/admin-movil-oscuro.png)
+- [Panel de escritorio](evidencias/admin-escritorio.png)
+
+## Reproducción
+
+Seguir el README para instalar con `npm ci`, completar `.env`, aplicar
+`npx prisma migrate deploy`, cargar el seed e iniciar WebSocket.
+`npm run test:e2e` compila e inicia una instancia de producción nueva: su puerto
+ha de estar libre. La suite modifica únicamente la base de pruebas configurada.
+
+La copia local de demostración utiliza el puerto 3200, PostgreSQL en el 55439 y
+WebSocket en el 8082 para evitar conflictos con otros proyectos. Las credenciales
+locales permanecen exclusivamente en `.env`, excluido de Git.

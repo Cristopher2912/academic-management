@@ -63,12 +63,16 @@ Los permisos se verifican también en el servidor.
 5. Producción: carreras conserva la hora del build; anuncios se actualiza al publicar.
 6. Jamstack: mostrar el catálogo exportado y explicar que usa una API separada.
 
-Los pasos de producción del punto 5 se ensayan cuando el grupo integre sus paquetes
-y resuelva los errores de tipos registrados en `verificacion-cristopher.md`.
-No debo presentar una comprobación pendiente como si ya estuviera aprobada.
+La rama ejecutable ya incorpora los paquetes de apoyo y las correcciones de
+integración. Las pruebas de producción de SSR, SSG e ISR están automatizadas en
+`tests/e2e/renderizado.spec.ts`; los resultados se registran en
+`verificacion-cristopher.md`. Conviene repetir personalmente el recorrido antes
+de exponer para poder explicarlo sin depender del guion.
 
 ## Antes de integrar mi Pull Request
 
-Esperar los paquetes 2 a 5, actualizar la rama desde `main`, repetir las comprobaciones
-y pedir revisión a otro integrante. El informe de verificación distingue lo probado
-en la copia local de lo disponible realmente en el repositorio compartido.
+Pedir revisión a otro integrante de los cambios de soporte y del frontend.
+La importación de los paquetes originales y las correcciones están separadas en Git.
+Si el grupo sube nuevas versiones de sus paquetes, actualizar desde `main` y repetir
+las comprobaciones antes de integrar cambios. La aprobación humana y la defensa
+individual deben realizarlas los integrantes; las pruebas no las sustituyen.
