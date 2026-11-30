@@ -1,0 +1,19 @@
+# dependencias
+node_modules/
+# Next.js
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+# entorno (NUNCA subir credenciales reales)
+.env
+.env*.local
+# pruebas
+coverage/
+playwright-report/
+test-results/
+# sistema
+.DS_Store
+Thumbs.db
+*.log
+.vercel
