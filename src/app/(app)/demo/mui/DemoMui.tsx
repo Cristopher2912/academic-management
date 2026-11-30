@@ -34,7 +34,7 @@ export default function DemoMui({ filas }: { filas: FilaReporte[] }) {
     <ThemeProvider theme={tema}>
       <CssBaseline enableColorScheme />
       <Paper sx={{ p: { xs: 2, md: 3 } }}>
-        <Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" alignItems={{ sm: "center" }} gap={1} mb={2}>
+        <Stack direction={{ xs: "column", sm: "row" }} sx={{ justifyContent: "space-between", alignItems: { sm: "center" }, gap: 1, mb: 2 }}>
           <Typography variant="h6" component="h2">Reporte por materia</Typography>
           <FormControlLabel control={<Switch checked={oscuro} onChange={(e) => setOscuro(e.target.checked)} />} label="Tema oscuro de MUI" />
         </Stack>
@@ -57,7 +57,7 @@ export default function DemoMui({ filas }: { filas: FilaReporte[] }) {
               {ordenadas.map((f) => (
                 <TableRow key={f.codigo} hover>
                   <TableCell>
-                    <Typography variant="body2" fontWeight={600}>{f.codigo}</Typography>
+                    <Typography variant="body2" sx={{ fontWeight: 600 }}>{f.codigo}</Typography>
                     <Typography variant="caption">{f.materia}</Typography>
                   </TableCell>
                   <TableCell sx={{ display: { xs: "none", md: "table-cell" } }}>{f.docente}</TableCell>
@@ -66,7 +66,7 @@ export default function DemoMui({ filas }: { filas: FilaReporte[] }) {
                     <Chip size="small" label={f.promedio.toFixed(2)} color={f.promedio >= 7 ? "success" : "warning"} />
                   </TableCell>
                   <TableCell>
-                    <Box display="flex" alignItems="center" gap={1}>
+                    <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                       <LinearProgress variant="determinate" value={f.asistencia} sx={{ flex: 1 }} aria-label={`Asistencia ${f.asistencia}%`} />
                       <Typography variant="caption">{f.asistencia}%</Typography>
                     </Box>

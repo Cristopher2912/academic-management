@@ -43,8 +43,10 @@ export const authConfig = {
     },
     // Expone id y rol en la sesión que leen los componentes y la API.
     session({ session, token }) {
-      if (token.id) session.user.id = token.id;
-      if (token.rol) session.user.rol = token.rol;
+      if (typeof token.id === "string") session.user.id = token.id;
+      if (token.rol === "ADMIN" || token.rol === "DOCENTE" || token.rol === "ESTUDIANTE") {
+        session.user.rol = token.rol;
+      }
       return session;
     },
   },

@@ -5,7 +5,7 @@
  * escribe en ambos y compara. Formik (inputs controlados) re-renderiza en cada tecla;
  * React Hook Form (inputs no controlados) casi no re-renderiza.
  */
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { ErrorMessage, Field, Form, Formik } from "formik";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -22,10 +22,16 @@ const claseCampo =
 
 function ContadorRenders({ nombre }: { nombre: string }) {
   const renders = useRef(0);
-  renders.current += 1;
+  const contador = useRef<HTMLSpanElement>(null);
+  // Medimos las actualizaciones confirmadas sin mutar refs durante el render
+  // ni provocar otra renderización por actualizar un estado del contador.
+  useEffect(() => {
+    renders.current += 1;
+    if (contador.current) contador.current.textContent = String(renders.current);
+  });
   return (
     <p className="rounded-control bg-brand-50 px-3 py-2 text-sm font-semibold text-brand-900 dark:bg-slate-800 dark:text-brand-100" aria-live="off">
-      Renders de {nombre}: <span data-testid={`renders-${nombre}`}>{renders.current}</span>
+      Renders confirmados de {nombre}: <span ref={contador} data-testid={`renders-${nombre}`}>0</span>
     </p>
   );
 }
