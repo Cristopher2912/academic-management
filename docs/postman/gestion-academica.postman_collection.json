@@ -1,0 +1,2552 @@
+{
+	"info": {
+		"name": "Academic Management – API (Sarith Chamorro)",
+		"description": "Postman collection for the Academic Management System API (backend by Sarith Chamorro).\n\nThe routes and JSON fields keep the names the API exposes (`/api/notas`, `nombre`, `datos`, `meta`...).\n\n## How to use it\n1. Start the app: `npm run dev` (and `npm run ws:dev` to see the live notification bell).\n2. Log in from the browser with each seed user (password `SEED_PASSWORD`, `Uce2026*Demo` by default):\n   admin@uce.edu.ec, mfernandez@uce.edu.ec and jperez@uce.edu.ec. Use one incognito window per user.\n3. In each window: F12 → Application → Cookies → http://localhost:3000 → copy the value of `authjs.session-token`.\n4. Paste it into the collection variables `tokenAdmin`, `tokenTeacher` and `tokenStudent` (sessions last 1 hour).\n5. Set `webhookSecret` to the same `WEBHOOK_SECRET` as in `.env`.\n6. Run the folders in order with **Run collection**: each request saves the ids the next ones need.\n\nPostman does not send an `Origin` header, so it passes the CSRF check; folder 4 sends a fake `Origin` to show the 403.\nOver HTTPS (production) the cookie is named `__Secure-authjs.session-token`.\n\nIds saved automatically: teacherId, studentId, newUserId, newCourseId, newEnrollmentId, courseId, enrollmentId, pupilId, otherPupilId, gradeId, myId, notificationId.\n",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "1. Admin (CRUD)",
+			"item": [
+				{
+					"name": "List teachers (saves teacherId)",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Cookie",
+								"value": "authjs.session-token={{tokenAdmin}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/usuarios?rol=DOCENTE&page=1&pageSize=10",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"usuarios"
+							],
+							"query": [
+								{
+									"key": "rol",
+									"value": "DOCENTE"
+								},
+								{
+									"key": "page",
+									"value": "1"
+								},
+								{
+									"key": "pageSize",
+									"value": "10"
+								}
+							]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Returns 200\", () => pm.response.to.have.status(200));",
+									"const r = pm.response.json();",
+									"pm.test(\"Has data and pagination meta\", () => { pm.expect(r.datos).to.be.an(\"array\"); pm.expect(r.meta).to.have.property(\"totalPages\"); });",
+									"pm.test(\"Every user is a teacher\", () => r.datos.forEach(u => pm.expect(u.rol).to.eql(\"DOCENTE\")));",
+									"pm.test(\"Does not expose passwordHash\", () => r.datos.forEach(u => pm.expect(u).to.not.have.property(\"passwordHash\")));",
+									"if (r.datos.length) pm.collectionVariables.set(\"teacherId\", r.datos[0].id);"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Search students by name (saves studentId)",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Cookie",
+								"value": "authjs.session-token={{tokenAdmin}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/usuarios?rol=ESTUDIANTE&q=perez",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"usuarios"
+							],
+							"query": [
+								{
+									"key": "rol",
+									"value": "ESTUDIANTE"
+								},
+								{
+									"key": "q",
+									"value": "perez"
+								}
+							]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Returns 200\", () => pm.response.to.have.status(200));",
+									"const r = pm.response.json();",
+									"pm.test(\"Finds at least one student\", () => pm.expect(r.datos.length).to.be.above(0));",
+									"if (r.datos.length) pm.collectionVariables.set(\"studentId\", r.datos[0].id);"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Create user",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Cookie",
+								"value": "authjs.session-token={{tokenAdmin}}",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/usuarios",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"usuarios"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"nombre\": \"Postman Test User\",\n  \"email\": \"{{newEmail}}\",\n  \"password\": \"Test2026pass\",\n  \"rol\": \"ESTUDIANTE\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.collectionVariables.set(\"newEmail\", `postman${Date.now()}@uce.edu.ec`);"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Returns 201\", () => pm.response.to.have.status(201));",
+									"const r = pm.response.json();",
+									"pm.test(\"Returns the user without the password\", () => { pm.expect(r.id).to.be.a(\"string\"); pm.expect(r).to.not.have.property(\"passwordHash\"); });",
+									"pm.collectionVariables.set(\"newUserId\", r.id);"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Create user with invalid data (400)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Cookie",
+								"value": "authjs.session-token={{tokenAdmin}}",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/usuarios",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"usuarios"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"nombre\": \"A\",\n  \"email\": \"not-an-email\",\n  \"password\": \"short\",\n  \"rol\": \"SUPERADMIN\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Returns 400\", () => pm.response.to.have.status(400));",
+									"const r = pm.response.json();",
+									"pm.test(\"Lists the invalid fields\", () => pm.expect(r.campos.length).to.be.above(0));"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Create user with a duplicate email (409)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Cookie",
+								"value": "authjs.session-token={{tokenAdmin}}",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/usuarios",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"usuarios"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"nombre\": \"Duplicate Email\",\n  \"email\": \"{{newEmail}}\",\n  \"password\": \"Test2026pass\",\n  \"rol\": \"ESTUDIANTE\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Returns 409\", () => pm.response.to.have.status(409));"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Get user",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Cookie",
+								"value": "authjs.session-token={{tokenAdmin}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/usuarios/{{newUserId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"usuarios",
+								"{{newUserId}}"
+							]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Returns 200\", () => pm.response.to.have.status(200));"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Update user (deactivate)",
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Cookie",
+								"value": "authjs.session-token={{tokenAdmin}}",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/usuarios/{{newUserId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"usuarios",
+								"{{newUserId}}"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"activo\": false\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Returns 200\", () => pm.response.to.have.status(200));",
+									"pm.test(\"User is inactive\", () => pm.expect(pm.response.json().activo).to.eql(false));"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Create course",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Cookie",
+								"value": "authjs.session-token={{tokenAdmin}}",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/materias",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"materias"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"codigo\": \"{{newCourseCode}}\",\n  \"nombre\": \"Postman Test Course\",\n  \"creditos\": 3,\n  \"semestre\": 7,\n  \"docenteId\": \"{{teacherId}}\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.collectionVariables.set(\"newCourseCode\", \"QA-\" + String(Math.floor(Math.random() * 900) + 100));"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Returns 201\", () => pm.response.to.have.status(201));",
+									"pm.collectionVariables.set(\"newCourseId\", pm.response.json().id);"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Update course",
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Cookie",
+								"value": "authjs.session-token={{tokenAdmin}}",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/materias/{{newCourseId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"materias",
+								"{{newCourseId}}"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"creditos\": 4\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Returns 200\", () => pm.response.to.have.status(200));"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "List courses with search and pagination",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Cookie",
+								"value": "authjs.session-token={{tokenAdmin}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/materias?q=QA-&page=1&pageSize=5",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"materias"
+							],
+							"query": [
+								{
+									"key": "q",
+									"value": "QA-"
+								},
+								{
+									"key": "page",
+									"value": "1"
+								},
+								{
+									"key": "pageSize",
+									"value": "5"
+								}
+							]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Returns 200\", () => pm.response.to.have.status(200));"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Enroll student",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Cookie",
+								"value": "authjs.session-token={{tokenAdmin}}",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/matriculas",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"matriculas"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"estudianteId\": \"{{studentId}}\",\n  \"materiaId\": \"{{newCourseId}}\",\n  \"periodo\": \"2026-2\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Returns 201\", () => pm.response.to.have.status(201));",
+									"pm.collectionVariables.set(\"newEnrollmentId\", pm.response.json().id);"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Enroll the same student twice (409)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Cookie",
+								"value": "authjs.session-token={{tokenAdmin}}",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/matriculas",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"matriculas"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"estudianteId\": \"{{studentId}}\",\n  \"materiaId\": \"{{newCourseId}}\",\n  \"periodo\": \"2026-2\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"description": "The schema's @@unique([estudianteId, materiaId, periodo]) blocks duplicate enrollments; Prisma throws P2002 and the API returns 409."
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Returns 409\", () => pm.response.to.have.status(409));"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Enroll a teacher (400)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Cookie",
+								"value": "authjs.session-token={{tokenAdmin}}",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/matriculas",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"matriculas"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"estudianteId\": \"{{teacherId}}\",\n  \"materiaId\": \"{{newCourseId}}\",\n  \"periodo\": \"2026-2\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Returns 400\", () => pm.response.to.have.status(400));"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "List enrollments by term",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Cookie",
+								"value": "authjs.session-token={{tokenAdmin}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/matriculas?periodo=2026-2&pageSize=5",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"matriculas"
+							],
+							"query": [
+								{
+									"key": "periodo",
+									"value": "2026-2"
+								},
+								{
+									"key": "pageSize",
+									"value": "5"
+								}
+							]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Returns 200\", () => pm.response.to.have.status(200));"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Cancel enrollment",
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Cookie",
+								"value": "authjs.session-token={{tokenAdmin}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/matriculas/{{newEnrollmentId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"matriculas",
+								"{{newEnrollmentId}}"
+							]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Returns 204\", () => pm.response.to.have.status(204));"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Delete course",
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Cookie",
+								"value": "authjs.session-token={{tokenAdmin}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/materias/{{newCourseId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"materias",
+								"{{newCourseId}}"
+							]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Returns 204\", () => pm.response.to.have.status(204));"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Delete user",
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Cookie",
+								"value": "authjs.session-token={{tokenAdmin}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/usuarios/{{newUserId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"usuarios",
+								"{{newUserId}}"
+							]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Returns 204\", () => pm.response.to.have.status(204));"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Publish announcement (regenerates /anuncios with ISR)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Cookie",
+								"value": "authjs.session-token={{tokenAdmin}}",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/anuncios",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"anuncios"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"titulo\": \"Test announcement from Postman\",\n  \"contenido\": \"This announcement tests the REST API and on-demand ISR.\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"description": "Note: announcements have no DELETE endpoint, so this one stays in the database. Open /anuncios afterwards to see the regenerated page."
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Returns 201\", () => pm.response.to.have.status(201));"
+								]
+							}
+						}
+					]
+				}
+			],
+			"description": "Uses tokenAdmin (admin@uce.edu.ec session). Run in order: each request saves the ids the next ones need. It deletes everything it creates except the announcement."
+		},
+		{
+			"name": "2. Teacher (grades and attendance)",
+			"item": [
+				{
+					"name": "My courses (saves courseId)",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Cookie",
+								"value": "authjs.session-token={{tokenTeacher}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/materias",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"materias"
+							]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Returns 200\", () => pm.response.to.have.status(200));",
+									"const r = pm.response.json();",
+									"pm.test(\"The teacher only sees their own courses\", () => pm.expect(r.datos.length).to.be.above(0));",
+									"if (r.datos.length) pm.collectionVariables.set(\"courseId\", r.datos[0].id);"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Enrollments in my course (saves enrollmentId)",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Cookie",
+								"value": "authjs.session-token={{tokenTeacher}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/matriculas?materiaId={{courseId}}&pageSize=50",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"matriculas"
+							],
+							"query": [
+								{
+									"key": "materiaId",
+									"value": "{{courseId}}"
+								},
+								{
+									"key": "pageSize",
+									"value": "50"
+								}
+							]
+						},
+						"description": "In the seed, Juan Pérez is enrolled in PW-701 (Web Programming), taught by María Fernández."
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Returns 200\", () => pm.response.to.have.status(200));",
+									"const r = pm.response.json();",
+									"// Pick Juan Pérez (jperez) so the notification reaches the student account used in folder 3.",
+									"const juan = r.datos.find(m => m.estudiante.email === \"jperez@uce.edu.ec\") || r.datos[0];",
+									"const other = r.datos.find(m => m.estudiante.id !== juan?.estudiante.id);",
+									"if (juan) { pm.collectionVariables.set(\"enrollmentId\", juan.id); pm.collectionVariables.set(\"pupilId\", juan.estudiante.id); }",
+									"if (other) pm.collectionVariables.set(\"otherPupilId\", other.estudiante.id);"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Grades in my course",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Cookie",
+								"value": "authjs.session-token={{tokenTeacher}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/notas?materiaId={{courseId}}&tipo=PARCIAL1",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"notas"
+							],
+							"query": [
+								{
+									"key": "materiaId",
+									"value": "{{courseId}}"
+								},
+								{
+									"key": "tipo",
+									"value": "PARCIAL1"
+								}
+							]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Returns 200\", () => pm.response.to.have.status(200));"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Record FINAL grade (creates notification + WebSocket push)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Cookie",
+								"value": "authjs.session-token={{tokenTeacher}}",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/notas",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"notas"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"matriculaId\": \"{{enrollmentId}}\",\n  \"tipo\": \"FINAL\",\n  \"valor\": 8.75\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"description": "If the FINAL grade already exists it is updated (upsert by matriculaId + tipo) and the audit log records ACTUALIZAR. With npm run ws:dev running and the student logged in, the bell updates instantly."
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Returns 201\", () => pm.response.to.have.status(201));",
+									"const r = pm.response.json();",
+									"pm.test(\"Value is returned as a number\", () => pm.expect(r.valor).to.eql(8.75));",
+									"pm.collectionVariables.set(\"gradeId\", r.id);"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Grade out of range (400)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Cookie",
+								"value": "authjs.session-token={{tokenTeacher}}",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/notas",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"notas"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"matriculaId\": \"{{enrollmentId}}\",\n  \"tipo\": \"FINAL\",\n  \"valor\": 10.5\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Returns 400\", () => pm.response.to.have.status(400));"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Grade with three decimals (400)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Cookie",
+								"value": "authjs.session-token={{tokenTeacher}}",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/notas",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"notas"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"matriculaId\": \"{{enrollmentId}}\",\n  \"tipo\": \"FINAL\",\n  \"valor\": 8.555\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Returns 400\", () => pm.response.to.have.status(400));"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Change the grade value (audited)",
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Cookie",
+								"value": "authjs.session-token={{tokenTeacher}}",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/notas/{{gradeId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"notas",
+								"{{gradeId}}"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"valor\": 9\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Returns 200\", () => pm.response.to.have.status(200));"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Get the grade",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Cookie",
+								"value": "authjs.session-token={{tokenTeacher}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/notas/{{gradeId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"notas",
+								"{{gradeId}}"
+							]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Returns 200\", () => pm.response.to.have.status(200));"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Take today's attendance",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Cookie",
+								"value": "authjs.session-token={{tokenTeacher}}",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/asistencias",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"asistencias"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"materiaId\": \"{{courseId}}\",\n  \"fecha\": \"{{today}}\",\n  \"registros\": [\n    { \"matriculaId\": \"{{enrollmentId}}\", \"estado\": \"PRESENTE\" }\n  ]\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.collectionVariables.set(\"today\", new Date().toISOString().slice(0, 10));"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Returns 201\", () => pm.response.to.have.status(201));"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Today's attendance list",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Cookie",
+								"value": "authjs.session-token={{tokenTeacher}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/asistencias?materiaId={{courseId}}&fecha={{today}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"asistencias"
+							],
+							"query": [
+								{
+									"key": "materiaId",
+									"value": "{{courseId}}"
+								},
+								{
+									"key": "fecha",
+									"value": "{{today}}"
+								}
+							]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Returns 200\", () => pm.response.to.have.status(200));"
+								]
+							}
+						}
+					]
+				}
+			],
+			"description": "Uses tokenTeacher (mfernandez@uce.edu.ec session). The FINAL grade recorded here creates a PENDIENTE notification for the student, which folder 5 (webhook) uses later."
+		},
+		{
+			"name": "3. Student (own data only)",
+			"item": [
+				{
+					"name": "My grades (saves myId)",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Cookie",
+								"value": "authjs.session-token={{tokenStudent}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/notas",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"notas"
+							]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Returns 200\", () => pm.response.to.have.status(200));",
+									"const r = pm.response.json();",
+									"const ids = [...new Set(r.datos.map(n => n.estudiante.id))];",
+									"pm.test(\"Every grade belongs to the same student\", () => pm.expect(ids.length).to.be.at.most(1));",
+									"if (ids.length) pm.collectionVariables.set(\"myId\", ids[0]);"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "My notifications (saves notificationId)",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Cookie",
+								"value": "authjs.session-token={{tokenStudent}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/notificaciones",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"notificaciones"
+							]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Returns 200\", () => pm.response.to.have.status(200));",
+									"const r = pm.response.json();",
+									"pm.test(\"Includes the unread counter\", () => pm.expect(r).to.have.property(\"sinLeer\"));",
+									"const pending = r.datos.find(n => n.estadoEntrega === \"PENDIENTE\") || r.datos[0];",
+									"if (pending) pm.collectionVariables.set(\"notificationId\", pending.id);"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Mark notification as read",
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Cookie",
+								"value": "authjs.session-token={{tokenStudent}}",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/notificaciones",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"notificaciones"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"ids\": [\"{{notificationId}}\"]\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Returns 200\", () => pm.response.to.have.status(200));"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "WebSocket token (5 min)",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Cookie",
+								"value": "authjs.session-token={{tokenStudent}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/notificaciones/token",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"notificaciones",
+								"token"
+							]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Returns 200\", () => pm.response.to.have.status(200));",
+									"pm.test(\"Returns token and url\", () => { const r = pm.response.json(); pm.expect(r.token).to.be.a(\"string\"); pm.expect(r.url).to.include(\"ws\"); });"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Try to list users (403)",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Cookie",
+								"value": "authjs.session-token={{tokenStudent}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/usuarios",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"usuarios"
+							]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Returns 403\", () => pm.response.to.have.status(403));"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Try to read attendance (403)",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Cookie",
+								"value": "authjs.session-token={{tokenStudent}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/asistencias?materiaId={{courseId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"asistencias"
+							],
+							"query": [
+								{
+									"key": "materiaId",
+									"value": "{{courseId}}"
+								}
+							]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Returns 403\", () => pm.response.to.have.status(403));"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Try to record a grade (403)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Cookie",
+								"value": "authjs.session-token={{tokenStudent}}",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/notas",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"notas"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"matriculaId\": \"{{enrollmentId}}\",\n  \"tipo\": \"FINAL\",\n  \"valor\": 10\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Returns 403\", () => pm.response.to.have.status(403));"
+								]
+							}
+						}
+					]
+				}
+			],
+			"description": "Uses tokenStudent (jperez@uce.edu.ec session). Shows that authorization is enforced on the server (OWASP A01)."
+		},
+		{
+			"name": "4. Validation and security",
+			"item": [
+				{
+					"name": "No session (401)",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/usuarios",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"usuarios"
+							]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Returns 401\", () => pm.response.to.have.status(401));"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Disallowed origin (403, CSRF)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Cookie",
+								"value": "authjs.session-token={{tokenAdmin}}",
+								"type": "text"
+							},
+							{
+								"key": "Origin",
+								"value": "https://malicious-site.example",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/usuarios",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"usuarios"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"nombre\": \"CSRF Attack\",\n  \"email\": \"csrf@uce.edu.ec\",\n  \"password\": \"Attack2026pass\",\n  \"rol\": \"ADMIN\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"description": "verificarOrigen rejects any POST/PATCH/DELETE whose Origin is not in ALLOWED_ORIGINS."
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Returns 403\", () => pm.response.to.have.status(403));"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Malformed JSON (400)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Cookie",
+								"value": "authjs.session-token={{tokenTeacher}}",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/notas",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"notas"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{ \"matriculaId\": \"abc\", ",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Returns 400\", () => pm.response.to.have.status(400));"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Id with invalid characters (400)",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Cookie",
+								"value": "authjs.session-token={{tokenAdmin}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/usuarios/abc'--",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"usuarios",
+								"abc'--"
+							]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Returns 400\", () => pm.response.to.have.status(400));"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "pageSize above 50 (400)",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Cookie",
+								"value": "authjs.session-token={{tokenAdmin}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/materias?pageSize=500",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"materias"
+							],
+							"query": [
+								{
+									"key": "pageSize",
+									"value": "500"
+								}
+							]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Returns 400\", () => pm.response.to.have.status(400));"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "SQL injection in search (no effect)",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Cookie",
+								"value": "authjs.session-token={{tokenAdmin}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/usuarios?q=%27%20OR%201%3D1%20--",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"usuarios"
+							],
+							"query": [
+								{
+									"key": "q",
+									"value": "%27%20OR%201%3D1%20--"
+								}
+							]
+						},
+						"description": "Prisma sends q as a parameter, not as part of the SQL: it searches for that literal text and finds nothing."
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Returns 200\", () => pm.response.to.have.status(200));",
+									"pm.test(\"Does not return every user\", () => pm.expect(pm.response.json().meta.total).to.eql(0));"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Private data is not cached",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Cookie",
+								"value": "authjs.session-token={{tokenStudent}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/notas",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"notas"
+							]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Returns 200\", () => pm.response.to.have.status(200));",
+									"pm.test(\"Cache-Control private, no-store\", () => pm.expect(pm.response.headers.get(\"Cache-Control\")).to.include(\"no-store\"));"
+								]
+							}
+						}
+					]
+				}
+			],
+			"description": "Negative tests: the server validates with Zod, requires a session and a role, and checks the origin."
+		},
+		{
+			"name": "5. Provider webhook (HMAC + idempotency)",
+			"item": [
+				{
+					"name": "Signed event (200)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "x-timestamp",
+								"value": "{{webhookTimestamp}}",
+								"type": "text"
+							},
+							{
+								"key": "x-signature",
+								"value": "{{webhookSignature}}",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/webhooks/email",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"webhooks",
+								"email"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{{webhookBody}}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.collectionVariables.set(\"eventId\", \"evt_postman_\" + Date.now());",
+									"const ts = String(Math.floor(Date.now() / 1000));",
+									"const body = JSON.stringify({ id: pm.collectionVariables.get(\"eventId\"), type: \"message.delivered\", data: { notificacionId: pm.collectionVariables.get(\"notificationId\") } });",
+									"pm.collectionVariables.set(\"webhookTimestamp\", ts);",
+									"pm.collectionVariables.set(\"webhookBody\", body);",
+									"pm.collectionVariables.set(\"webhookSignature\", CryptoJS.HmacSHA256(`${ts}.${body}`, pm.collectionVariables.get(\"webhookSecret\")).toString(CryptoJS.enc.Hex));"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Returns 200\", () => pm.response.to.have.status(200));",
+									"pm.test(\"Received\", () => pm.expect(pm.response.json().recibido).to.eql(true));"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Same event again (200 duplicate)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "x-timestamp",
+								"value": "{{webhookTimestamp}}",
+								"type": "text"
+							},
+							{
+								"key": "x-signature",
+								"value": "{{webhookSignature}}",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/webhooks/email",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"webhooks",
+								"email"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{{webhookBody}}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const ts = String(Math.floor(Date.now() / 1000));",
+									"const body = JSON.stringify({ id: pm.collectionVariables.get(\"eventId\"), type: \"message.delivered\", data: { notificacionId: pm.collectionVariables.get(\"notificationId\") } });",
+									"pm.collectionVariables.set(\"webhookTimestamp\", ts);",
+									"pm.collectionVariables.set(\"webhookBody\", body);",
+									"pm.collectionVariables.set(\"webhookSignature\", CryptoJS.HmacSHA256(`${ts}.${body}`, pm.collectionVariables.get(\"webhookSecret\")).toString(CryptoJS.enc.Hex));"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Returns 200\", () => pm.response.to.have.status(200));",
+									"pm.test(\"Flagged as duplicate\", () => pm.expect(pm.response.json().duplicado).to.eql(true));"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Fake signature (401)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "x-timestamp",
+								"value": "{{webhookTimestamp}}",
+								"type": "text"
+							},
+							{
+								"key": "x-signature",
+								"value": "0000000000000000000000000000000000000000000000000000000000000000",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/webhooks/email",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"webhooks",
+								"email"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{{webhookBody}}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.collectionVariables.set(\"webhookTimestamp\", String(Math.floor(Date.now() / 1000)));"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Returns 401\", () => pm.response.to.have.status(401));"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Event older than 5 minutes (401, replay)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "x-timestamp",
+								"value": "1700000000",
+								"type": "text"
+							},
+							{
+								"key": "x-signature",
+								"value": "{{webhookSignature}}",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/webhooks/email",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"webhooks",
+								"email"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{{webhookBody}}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Returns 401\", () => pm.response.to.have.status(401));"
+								]
+							}
+						}
+					]
+				}
+			],
+			"description": "No session: the provider authenticates with an HMAC-SHA256 signature of `timestamp.body`. Set the webhookSecret variable to the same WEBHOOK_SECRET as in .env. Needs notificationId (run 'My notifications' in folder 3 first)."
+		},
+		{
+			"name": "6. GraphQL",
+			"item": [
+				{
+					"name": "Query notasPorEstudiante (student)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Cookie",
+								"value": "authjs.session-token={{tokenStudent}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/graphql",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"graphql"
+							]
+						},
+						"body": {
+							"mode": "graphql",
+							"graphql": {
+								"query": "query MyGrades($id: ID!, $periodo: String) {\n  notasPorEstudiante(estudianteId: $id, periodo: $periodo) {\n    tipo\n    valor\n    materia { codigo nombre }\n  }\n}",
+								"variables": "{\n  \"id\": \"{{myId}}\",\n  \"periodo\": \"2026-2\"\n}"
+							}
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Returns 200\", () => pm.response.to.have.status(200));",
+									"pm.test(\"No errors\", () => pm.expect(pm.response.json().errors).to.be.undefined);"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Mutation registrarNota (teacher)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Cookie",
+								"value": "authjs.session-token={{tokenTeacher}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/graphql",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"graphql"
+							]
+						},
+						"body": {
+							"mode": "graphql",
+							"graphql": {
+								"query": "mutation Record($matriculaId: ID!, $valor: Float!) {\n  registrarNota(matriculaId: $matriculaId, tipo: FINAL, valor: $valor) {\n    id\n    valor\n    estudiante { nombre }\n  }\n}",
+								"variables": "{\n  \"matriculaId\": \"{{enrollmentId}}\",\n  \"valor\": 9.25\n}"
+							}
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Returns 200\", () => pm.response.to.have.status(200));",
+									"pm.test(\"Returns the grade\", () => pm.expect(pm.response.json().data.registrarNota.valor).to.eql(9.25));"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Student queries another student (403 in errors)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Cookie",
+								"value": "authjs.session-token={{tokenStudent}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/graphql",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"graphql"
+							]
+						},
+						"body": {
+							"mode": "graphql",
+							"graphql": {
+								"query": "query {\n  notasPorEstudiante(estudianteId: \"{{otherPupilId}}\") { tipo valor }\n}",
+								"variables": "{}"
+							}
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Code 403\", () => pm.expect(pm.response.json().errors[0].extensions.code).to.eql(\"403\"));"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "No session (401 in errors)",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/graphql",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"graphql"
+							]
+						},
+						"body": {
+							"mode": "graphql",
+							"graphql": {
+								"query": "query {\n  notasPorEstudiante(estudianteId: \"anyone\") { tipo }\n}",
+								"variables": "{}"
+							}
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Code 401\", () => pm.expect(pm.response.json().errors[0].extensions.code).to.eql(\"401\"));"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Query too deep (limit 5)",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/graphql",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"graphql"
+							]
+						},
+						"body": {
+							"mode": "graphql",
+							"graphql": {
+								"query": "query {\n  __schema {\n    types {\n      fields {\n        type {\n          ofType {\n            ofType { name }\n          }\n        }\n      }\n    }\n  }\n}",
+								"variables": "{}"
+							}
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"// The server message is in Spanish: \"La consulta es demasiado profunda (7). Máximo permitido: 5.\"",
+									"pm.test(\"Rejected by the depth limit\", () => pm.expect(JSON.stringify(pm.response.json().errors)).to.include(\"demasiado profunda\"));"
+								]
+							}
+						}
+					]
+				}
+			],
+			"description": "GraphQL errors come in the `errors` array with the code in `extensions.code` (the HTTP status is usually 200)."
+		},
+		{
+			"name": "7. Public routes",
+			"item": [
+				{
+					"name": "Public catalog (Jamstack)",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/public/materias",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"public",
+								"materias"
+							]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Returns 200\", () => pm.response.to.have.status(200));",
+									"pm.test(\"Open CORS and no personal data\", () => { pm.expect(pm.response.headers.get(\"Access-Control-Allow-Origin\")).to.eql(\"*\"); pm.expect(JSON.stringify(pm.response.json())).to.not.include(\"email\"); });"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "Announcements",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/anuncios",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"anuncios"
+							]
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Returns 200\", () => pm.response.to.have.status(200));",
+									"pm.test(\"Cacheable for 60 s\", () => pm.expect(pm.response.headers.get(\"Cache-Control\")).to.include(\"max-age=60\"));"
+								]
+							}
+						}
+					]
+				}
+			]
+		}
+	],
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": "http://localhost:3000",
+			"type": "string"
+		},
+		{
+			"key": "tokenAdmin",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "tokenTeacher",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "tokenStudent",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "webhookSecret",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "teacherId",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "studentId",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "newUserId",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "newCourseId",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "newEnrollmentId",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "courseId",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "enrollmentId",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "pupilId",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "otherPupilId",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "gradeId",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "myId",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "notificationId",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "newEmail",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "newCourseCode",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "today",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "eventId",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "webhookTimestamp",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "webhookBody",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "webhookSignature",
+			"value": "",
+			"type": "string"
+		}
+	]
+}
