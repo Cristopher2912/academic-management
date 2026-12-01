@@ -100,7 +100,7 @@ test("Tiempo real: la campana recibe y permite marcar como leído el aviso de un
     expect(matricula).toBeTruthy();
     const respuesta = await docente.request.post("/api/notas", { data: { matriculaId: matricula.id, tipo: "PARCIAL1", valor: 8.65 } });
     expect(respuesta.status()).toBe(201);
-    await expect(page.getByRole("status").filter({ hasText: "Nota publicada:" })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "Grade published:" })).toBeVisible();
     await page.getByRole("button", { name: "Marcar leídas", exact: true }).click();
     await expect(page.getByRole("button", { name: "Notificaciones: 0 sin leer", exact: true })).toBeVisible();
   } finally {

@@ -26,7 +26,7 @@ test("RF-04: el formulario muestra un error accesible con una nota inválida", a
   await page.getByLabel("Estudiante").selectOption({ index: 1 });
   await page.getByLabel("Nota (0 a 10)").fill("12");
   await page.getByRole("button", { name: "Guardar" }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "La nota máxima es 10" })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "The maximum grade is 10" })).toBeVisible();
 });
 
 test("RF-05: búsqueda y paginación en el panel admin (CSR)", async ({ page }) => {
