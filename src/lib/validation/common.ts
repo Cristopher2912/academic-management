@@ -16,9 +16,9 @@ export const listSchema = z.object({
 
 /** Convert URLSearchParams into a plain object, ignoring empty values. */
 export function queryParameters(url: string) {
-  const entrada: Record<string, string> = {};
+  const params: Record<string, string> = {};
   new URL(url).searchParams.forEach((value, key) => {
-    if (value !== "") entrada[key] = value;
+    if (value !== "") params[key] = value;
   });
-  return entrada;
+  return params;
 }
