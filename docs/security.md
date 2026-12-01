@@ -1,66 +1,88 @@
-# Authentication, authorization and security
+# Authentication, Authorization, and Security
 
-**Owner:** Kevin Tenorio. Main files: `src/auth.ts`, `src/auth.config.ts`, `src/proxy.ts`, `src/server/authz.ts`, `src/server/security.ts`, `src/server/rate-limit.ts`, `src/lib/errors.ts`, login components and `next.config.ts`.
+**Owner:** Kevin Tenorio
+**Files:** `src/auth.ts`, `src/auth.config.ts`, `src/proxy.ts`, `src/server/authz.ts`, `src/server/security.ts`,
+`src/server/rate-limit.ts`, `src/lib/errors.ts`, `src/app/(public)/login/*`, `next.config.ts`
 
-## Sign-in and session
+## 1. How Sign-In Works (RF-01)
 
 ```mermaid
 sequenceDiagram
     participant B as Browser
-    participant A as Sign-in action
+    participant A as Server Action signInAction
     participant J as Auth.js
     participant D as PostgreSQL
-    B->>A: Email and password
-    A->>A: Validate input
-    A->>J: signIn credentials
-    J->>J: Apply failed-login limit
-    J->>D: Parameterized email lookup
-    J->>J: bcrypt comparison
-    alt Valid credentials
-        J-->>B: New HttpOnly session cookie; dashboard redirect
-    else Invalid credentials
-        J-->>B: Generic error
+    B->>A: email + password (form)
+    A->>A: Zod validates (MON-01) and rate limit 5/min per IP
+    A->>J: signIn("credentials")
+    J->>D: find user by email (Prisma, parameterized)
+    J->>J: bcrypt.compare(password, hash)
+    alt valid
+        J-->>B: HttpOnly session cookie + redirect to /dashboard
+    else invalid
+        J-->>A: AuthError
+        A-->>B: "Invalid email or password." (generic message)
     end
 ```
 
-The encrypted session JWT expires after one hour and a new token is issued at sign-in. The cookie is HttpOnly, Secure over HTTPS and SameSite=Lax. Sign-out clears the cookie. Passwords are bcrypt hashes with cost 12; a dummy hash comparison helps reduce account enumeration from timing differences. Failed login attempts are limited at the credentials boundary, including direct Auth.js callback calls.
+- **Session:** Encrypted JWT inside an `HttpOnly` cookie (JavaScript cannot read it), `Secure` over HTTPS, and
+  `SameSite=Lax` (not sent on cross-site requests). Expires in 1 hour. A new token is issued on every sign-in
+  (rotation).
+- **Passwords:** Only the bcrypt hash (cost 12) is stored. If the email does not exist, it still compares against a
+  dummy hash so response timing does not reveal which emails exist.
+- **Sign out:** `signOutAction()` clears the cookie and redirects to `/login`.
 
-## Authorization
+## 2. Two-Layer Authorization (RF-02, MON-03)
 
-`proxy.ts` protects page navigation; it is not the final API security boundary. Route handlers, Server Actions and GraphQL resolvers enforce role and record ownership again through `authz.ts`. Deny by default.
+1. **`src/proxy.ts`** (in Next.js 16 replaces `middleware.ts`): checks session and role before rendering a page.
+   No session → `/login`. Wrong role → `/dashboard?denied=1`.
+2. **`src/server/authz.ts`**: every route handler, server action, and GraphQL resolver re-verifies permissions. This
+   is the real security boundary, because the API can be called directly without visiting pages.
 
-| Helper | Required access |
+| Function | Requirement |
 | --- | --- |
-| `requireUser()` | Authenticated session, otherwise 401 |
-| `requireRole("ADMIN")` | Required role, otherwise 403 |
-| `requireStudentAccess(id)` | Same student, authorized teacher or admin |
-| `requireCourseTeacher(id)` | Teacher assigned to that course |
+| `requireUser()` | Active session (otherwise 401) |
+| `requireRole("ADMIN")` | Specified role (otherwise 403) |
+| `requireStudentAccess(id)` | Must be that student, their teacher, or an admin (otherwise 403) |
+| `requireCourseTeacher(id)` | Must be the teacher teaching that course (otherwise 403) |
 
-In protected ownership checks, a generic 403 can conceal whether an inaccessible identifier exists. Students cannot read other students' grades; teachers cannot mutate another teacher's course grades.
+If a course does not exist, 403 is also returned so valid IDs are not disclosed.
 
-## Control and OWASP mapping
+## 3. Baseline Controls MON-01 to MON-08
 
-| Code | Control / file | OWASP Top 10:2025 category | Verification |
+| Code | Control | Location | OWASP 2025 Category |
 | --- | --- | --- | --- |
-| MON-01 | Shared server Zod validation, `src/lib/validation/` | A05 Injection, A06 Insecure Design | Invalid payload → 400 |
-| MON-02 | Auth.js, bcrypt, rate limiter | A07 Authentication Failures, A04 Cryptographic Failures | Bad credentials, login throttling, session cookie checks |
-| MON-03 | `proxy.ts`, `authz.ts`, service role filters | A01 Broken Access Control | Cross-student and cross-teacher attempts → 403 |
-| MON-04 | Prisma parameterized database access | A05 Injection | Search payload treated as literal text |
-| MON-05 | Ignored `.env`, private response caching | A02 Security Misconfiguration, A04 | Environment review, no-store checks |
-| MON-06 | `src/lib/errors.ts`, generic error UI | A10 Mishandling of Exceptional Conditions | Malformed JSON/internal error boundary checks |
-| MON-07 | `next.config.ts`, Origin/CORS checks, cookies | A02, A01, A05 | Header/origin/cookie tests |
-| MON-08 | Lockfile, Dependabot, dependency review | A03 Software Supply Chain Failures | Record `npm audit` results and remediation |
+| MON-01 | Server-side validation with Zod | `src/lib/validation/*`, every route handler | A05 Injection, A06 Insecure Design |
+| MON-02 | Secure credentials and sessions, rate limit | `auth.ts`, `auth.config.ts`, `rate-limit.ts` | A07 Authentication Failures, A04 Cryptographic Failures |
+| MON-03 | Effective access denial | `proxy.ts`, `authz.ts` | A01 Broken Access Control |
+| MON-04 | Parameterized queries | Prisma across the entire backend | A05 Injection |
+| MON-05 | Secrets out of source code, private data protected | `.env` (in `.gitignore`), `.env.example`, `Cache-Control: no-store` | A02 Security Misconfiguration, A04 |
+| MON-06 | Errors without internal details | `src/lib/errors.ts`, `src/app/error.tsx` | A10 Mishandling of Exceptional Conditions |
+| MON-07 | CSP, HSTS, cookies, CORS, CSRF | `next.config.ts`, `security.ts`, Auth.js cookies | A02, A05 (XSS), A01 |
+| MON-08 | Dependency auditing | `npm audit`, `.github/dependabot.yml`, `package-lock.json` | A03 Software Supply Chain Failures |
 
-English-release execution results are in [verification.md](verification.md); this mapping describes controls and required evidence, rather than certifying an exhaustive security audit.
+## 4. Security Headers (`next.config.ts`)
 
-## Browser and API controls
+| Header | Purpose |
+| --- | --- |
+| `Content-Security-Policy` | Loads scripts, styles, and connections only from self; blocks external iframes (`frame-ancestors 'none'`). |
+| `Strict-Transport-Security` | Forces browsers to use HTTPS only for 2 years. |
+| `X-Content-Type-Options: nosniff` | Prevents browsers from MIME-sniffing file types. |
+| `Referrer-Policy` | Prevents leaking full URLs to external sites. |
+| `X-Frame-Options: DENY` | Prevents clickjacking in legacy browsers. |
+| `poweredByHeader: false` | Avoids advertising that the server runs Next.js. |
 
-Headers include CSP, HSTS, `X-Content-Type-Options: nosniff`, Referrer-Policy and `X-Frame-Options: DENY`; `poweredByHeader` is disabled. Read the exact allowed sources in `next.config.ts`. CSP permits inline behavior needed by current hydration/style integration; request nonces and a tighter policy are future hardening, not claimed implemented controls.
+**Documented limitation:** CSP allows `'unsafe-inline'` because Next.js injects hydration scripts and Emotion
+(Chakra/MUI) injects styles. A stricter version uses a per-request *nonce* generated in `proxy.ts`.
 
-Auth.js handles CSRF on its endpoints. Mutation Origin checks reject unapproved origins; CORS private access is restricted to `ALLOWED_ORIGINS`. SameSite=Lax reduces cross-site cookie use but is not a substitute for those checks. The public `/api/public/courses` catalog is read-only, cookie-free and excludes personal data.
+## 5. CSRF and CORS (MON-07)
 
-The login limiter allows five failed attempts per minute per IP and is in memory. Multi-instance production would require a shared store such as Redis. Webhook signatures are HMAC-SHA256 with constant-time comparison, a five-minute replay window and event-ID idempotency. WebSocket uses a short-lived signed handshake token, allowed origins and message limits.
+- **CSRF:** Cookies are `SameSite=Lax` and `verifyOrigin(req)` rejects with 403 any POST/PATCH/DELETE whose
+  `Origin` is not in `ALLOWED_ORIGINS`. Auth.js also uses its own CSRF token on its endpoints.
+- **CORS:** The private API only returns `Access-Control-Allow-Origin` for origins in `ALLOWED_ORIGINS`. The only
+  open API (`/api/public/courses`, for the Jamstack module) is read-only, cookie-free, and exposes no personal data.
 
-## Defense prompts
+## 6. Rate Limit (MON-02)
 
-Server validation is mandatory because callers can bypass forms. HttpOnly prevents JavaScript from reading the session cookie; it does not eliminate XSS impact. Generic login errors reduce account enumeration. Fail-closed access means an error during permission checks does not grant access. Explain per-instance rate limiting and CSP limitations honestly.
+5 sign-in attempts per minute per IP. Stored in memory, so it operates per server instance; in production across
+multiple instances, Redis would be used with the same `rateLimit()` function.
