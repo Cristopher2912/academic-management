@@ -1,0 +1,19 @@
+# dependencies
+node_modules/
+# Next.js
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+# environment files (never commit real credentials)
+.env
+.env*.local
+# test output
+coverage/
+playwright-report/
+test-results/
+# operating system
+.DS_Store
+Thumbs.db
+*.log
+.vercel
