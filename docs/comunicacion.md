@@ -1,47 +1,51 @@
-# Mecanismos de comunicación
+# Communication mechanisms
 
-**Responsable:** Sarith Chamorro (backend e integraciones)
+**Owner:** Sarith Chamorro (backend and integrations)
 
-| Mecanismo | Categoría | Dónde está | Para qué se usa |
+| Mechanism | Category | Where | What it is used for |
 | --- | --- | --- | --- |
-| REST | Estilo arquitectónico | `src/app/api/*` | CRUD de usuarios, materias, matrículas, notas, asistencia y anuncios |
-| GraphQL | Lenguaje de consultas | `src/app/api/graphql`, `src/server/graphql` | Consultar notas eligiendo los campos y registrar notas |
-| WebSocket | Protocolo bidireccional | `ws-server/`, `src/lib/ws-client.ts` | Aviso en vivo al estudiante cuando se publica su nota |
-| Webhook | Patrón de integración | `src/app/api/webhooks/email` | El proveedor de correo/SMS confirma la entrega |
-| gRPC | Framework RPC | `services/grpc/` | notas-service → notificaciones-service (módulo independiente) |
-| SOAP | Protocolo XML | `services/soap/` | Servicio `GetGrades` para sistemas institucionales (módulo independiente) |
+| REST | Architectural style | `src/app/api/*` | CRUD for users, courses, enrollments, grades, attendance and announcements |
+| GraphQL | Query language | `src/app/api/graphql`, `src/server/graphql` | Query grades choosing the fields, and record grades |
+| WebSocket | Bidirectional protocol | `ws-server/`, `src/lib/ws-client.ts` | Real-time notice to the student when a grade is published |
+| Webhook | Integration pattern | `src/app/api/webhooks/email` | The email/SMS provider confirms delivery |
+| gRPC | RPC framework | `services/grpc/` | notas-service → notificaciones-service (standalone module) |
+| SOAP | XML protocol | `services/soap/` | `GetGrades` service for institutional systems (standalone module) |
 
-Cada mecanismo se usa donde encaja; no se integraron artificialmente en la misma función.
+Each mechanism is used where it fits; they were not forced into the same feature.
 
-## 1. API REST
+Route names, JSON fields and API messages are in Spanish because that is what the application exposes
+(`notas` = grades, `materias` = courses, `matriculas` = enrollments, `asistencias` = attendance, `anuncios` =
+announcements, `usuarios` = users, `notificaciones` = notifications).
 
-Todas las rutas validan con Zod (MON-01), verifican permisos en el servidor (MON-03), usan Prisma (MON-04), responden
-errores genéricos (MON-06) y envían `Cache-Control: private, no-store` en datos privados. El contrato está en
+## 1. REST API
+
+Every route validates with Zod (MON-01), checks permissions on the server (MON-03), uses Prisma (MON-04), returns
+generic errors (MON-06) and sends `Cache-Control: private, no-store` on private data. The contract is in
 [`openapi.yaml`](./openapi.yaml).
 
-| Método y ruta | Quién | Qué hace |
+| Method and route | Who | What it does |
 | --- | --- | --- |
-| `GET /api/usuarios?q=&rol=&page=&pageSize=` | ADMIN | Lista paginada con búsqueda y filtro por rol |
-| `POST /api/usuarios` | ADMIN | Crear usuario (contraseña con bcrypt) |
-| `GET / PATCH / DELETE /api/usuarios/:id` | ADMIN (GET también el propio usuario) | Ver, editar, eliminar |
-| `GET /api/materias?q=&docenteId=` | Todos (docente ve las suyas, estudiante las matriculadas) | Lista paginada |
-| `POST /api/materias`, `PATCH / DELETE /api/materias/:id` | ADMIN | Crear, editar, eliminar |
-| `GET /api/matriculas?materiaId=&estudianteId=&periodo=&q=` | Filtrado por rol | Lista paginada |
-| `POST /api/matriculas`, `DELETE /api/matriculas/:id` | ADMIN | Matricular, anular |
-| `GET /api/notas?estudianteId=&materiaId=&periodo=&tipo=&q=` | Filtrado por rol | Lista paginada |
-| `POST /api/notas` | DOCENTE de la materia | Registrar o actualizar nota → auditoría + WebSocket |
-| `GET / PATCH / DELETE /api/notas/:id` | GET con acceso al estudiante; PATCH/DELETE docente de la materia | Ver, cambiar, eliminar |
-| `GET /api/asistencias?materiaId=&fecha=` | DOCENTE de la materia o ADMIN | Lista de la clase |
-| `POST /api/asistencias` | DOCENTE de la materia | Guardar la asistencia de una fecha |
-| `GET /api/anuncios`, `POST /api/anuncios` | Público / ADMIN | Listar / publicar (regenera la página ISR) |
-| `GET / PATCH /api/notificaciones` | Usuario con sesión | Ver / marcar como leídas las propias |
-| `GET /api/notificaciones/token` | Usuario con sesión | Token de 5 min para abrir el WebSocket |
-| `GET /api/public/materias` | Público (sin cookies) | Catálogo para el módulo Jamstack |
+| `GET /api/usuarios?q=&rol=&page=&pageSize=` | ADMIN | Paginated list with search and role filter |
+| `POST /api/usuarios` | ADMIN | Create user (password hashed with bcrypt) |
+| `GET / PATCH / DELETE /api/usuarios/:id` | ADMIN (GET also the user themselves) | Get, update, delete |
+| `GET /api/materias?q=&docenteId=` | Everyone (teachers see theirs, students the ones they are enrolled in) | Paginated list |
+| `POST /api/materias`, `PATCH / DELETE /api/materias/:id` | ADMIN | Create, update, delete |
+| `GET /api/matriculas?materiaId=&estudianteId=&periodo=&q=` | Filtered by role | Paginated list |
+| `POST /api/matriculas`, `DELETE /api/matriculas/:id` | ADMIN | Enroll, cancel |
+| `GET /api/notas?estudianteId=&materiaId=&periodo=&tipo=&q=` | Filtered by role | Paginated list |
+| `POST /api/notas` | The course TEACHER | Record or update a grade → audit log + WebSocket |
+| `GET / PATCH / DELETE /api/notas/:id` | GET with access to the student; PATCH/DELETE the course teacher | Get, change, delete |
+| `GET /api/asistencias?materiaId=&fecha=` | The course TEACHER or ADMIN | Class list |
+| `POST /api/asistencias` | The course TEACHER | Save the attendance for a date |
+| `GET /api/anuncios`, `POST /api/anuncios` | Public / ADMIN | List / publish (regenerates the ISR page) |
+| `GET / PATCH /api/notificaciones` | Logged-in user | Get / mark their own as read |
+| `GET /api/notificaciones/token` | Logged-in user | 5-minute token to open the WebSocket |
+| `GET /api/public/materias` | Public (no cookies) | Catalog for the Jamstack module |
 
-**Códigos HTTP:** 200 OK · 201 creado · 204 eliminado · 400 datos inválidos · 401 sin sesión · 403 sin permiso ·
-404 no encontrado · 409 duplicado · 500 error interno (sin detalles).
+**HTTP status codes:** 200 OK · 201 created · 204 deleted · 400 invalid data · 401 no session · 403 not allowed ·
+404 not found · 409 duplicate · 500 internal error (no details).
 
-Ejemplo de respuesta paginada:
+Example of a paginated response:
 
 ```json
 { "datos": [ { "id": "...", "nombre": "Juan Pérez" } ], "meta": { "total": 20, "page": 1, "pageSize": 10, "totalPages": 2 } }
@@ -49,10 +53,11 @@ Ejemplo de respuesta paginada:
 
 ## 2. GraphQL
 
-Endpoint `POST /api/graphql`. En desarrollo, abrir `http://localhost:3000/api/graphql` muestra GraphiQL para probar.
+Endpoint `POST /api/graphql`. In development, opening `http://localhost:3000/api/graphql` shows GraphiQL for testing.
+More examples in [`graphql-examples.md`](./graphql-examples.md).
 
 ```graphql
-# Query: el cliente elige exactamente los campos que necesita
+# Query: the client chooses exactly the fields it needs
 query {
   notasPorEstudiante(estudianteId: "<id>") {
     tipo
@@ -61,7 +66,7 @@ query {
   }
 }
 
-# Mutation: registrar una nota (solo el docente de la materia)
+# Mutation: record a grade (only the course teacher)
 mutation {
   registrarNota(matriculaId: "<id>", tipo: PARCIAL2, valor: 9.5) {
     id
@@ -71,101 +76,101 @@ mutation {
 }
 ```
 
-- Los resolvers usan la misma autorización (`puedeVerEstudiante`) y la misma lógica (`registrarNota`) que REST.
-- **Límite de profundidad 5** (`limite-profundidad.ts`): evita consultas anidadas que saturen el servidor.
-- Los errores devuelven HTTP 200 con un arreglo `errors` y un código en `extensions.code` (401, 403, 400).
+- The resolvers use the same authorization (`puedeVerEstudiante`) and the same logic (`registrarNota`) as REST.
+- **Depth limit of 5** (`limite-profundidad.ts`): prevents nested queries that overload the server.
+- Errors return HTTP 200 with an `errors` array and a code in `extensions.code` (401, 403, 400).
 
 ## 3. WebSocket
 
 ```mermaid
 sequenceDiagram
-    participant E as Navegador del estudiante
+    participant E as Student's browser
     participant N as Next.js (API)
     participant W as ws-server
-    participant D as Docente
-    E->>N: GET /api/notificaciones/token (cookie de sesión)
-    N-->>E: token JWT de 5 min
+    participant D as Teacher
+    E->>N: GET /api/notificaciones/token (session cookie)
+    N-->>E: 5-minute JWT
     E->>W: HTTP Upgrade: websocket ?token=...
-    W->>W: verifica token y Origin
+    W->>W: verifies token and Origin
     W-->>E: 101 Switching Protocols
     D->>N: POST /api/notas
-    N->>N: guarda nota + auditoría + Notificacion
-    N->>W: POST /publicar (secreto interno)
+    N->>N: saves grade + audit + Notificacion
+    N->>W: POST /publicar (internal secret)
     W-->>E: {"tipo":"notificacion", ...} (push)
-    loop cada 30 s
+    loop every 30 s
         W->>E: ping
         E-->>W: pong
     end
 ```
 
-- **Por qué un proceso aparte:** Vercel ejecuta funciones que terminan al responder; no puede mantener conexiones
-  abiertas. El ws-server se despliega en Render.
-- **Seguridad:** autenticación en el handshake con token firmado (HS256), verificación de `Origin`, mensajes de máximo
-  4 KB, `wss://` en producción. El endpoint `/publicar` exige un secreto interno comparado con `timingSafeEqual`.
-- **Resiliencia:** el cliente reconecta con espera exponencial (1 s, 2 s, 4 s … 30 s). Tras 5 fallos informa
-  `sin-conexion` y la interfaz pasa a consultar `/api/notificaciones` cada 30 s (polling de respaldo). Si el ws-server
-  está caído, la nota se guarda igual.
+- **Why a separate process:** Vercel runs functions that end when they respond; it cannot keep connections open. The
+  ws-server is deployed on Render.
+- **Security:** authentication in the handshake with a signed token (HS256), `Origin` check, messages of at most 4 KB,
+  `wss://` in production. The `/publicar` endpoint requires an internal secret compared with `timingSafeEqual`.
+- **Resilience:** the client reconnects with exponential backoff (1 s, 2 s, 4 s … 30 s). After 5 failures it reports
+  `sin-conexion` (offline) and the UI switches to polling `/api/notificaciones` every 30 s. If the ws-server is down,
+  the grade is still saved.
 
 ## 4. Webhook
 
 ```mermaid
 sequenceDiagram
-    participant P as Proveedor de correo/SMS
+    participant P as Email/SMS provider
     participant A as /api/webhooks/email
     participant B as PostgreSQL
-    P->>A: POST evento + x-signature + x-timestamp
-    A->>A: timestamp ≤ 5 min y firma HMAC válida
-    alt firma inválida o expirado
+    P->>A: POST event + x-signature + x-timestamp
+    A->>A: timestamp ≤ 5 min and valid HMAC signature
+    alt invalid signature or expired
         A-->>P: 401
-    else válido
-        A->>B: crear WebhookEvento(id) + actualizar Notificacion
-        alt id repetido (reintento)
+    else valid
+        A->>B: create WebhookEvento(id) + update Notificacion
+        alt repeated id (retry)
             A-->>P: 200 duplicado: true
-        else nuevo
+        else new
             A-->>P: 200 recibido
         end
     end
-    Note over P,A: Si A responde 5xx o no responde, el proveedor reintenta con espera exponencial
+    Note over P,A: If A answers 5xx or does not answer, the provider retries with exponential backoff
 ```
 
-- **Firma:** `HMAC-SHA256(WEBHOOK_SECRET, "<timestamp>.<cuerpo crudo>")`, comparada con `timingSafeEqual`.
-- **Idempotencia:** el id del evento es la clave de `WebhookEvento`; un reintento no aplica el cambio dos veces.
-- **Prueba:** `npm run webhook:simular` envía un evento válido (200), el mismo otra vez (200 duplicado) y uno con firma
-  falsa (401). En este proyecto el proveedor se simula con ese script, que firma exactamente como uno real.
+- **Signature:** `HMAC-SHA256(WEBHOOK_SECRET, "<timestamp>.<raw body>")`, compared with `timingSafeEqual`.
+- **Idempotency:** the event id is the key of `WebhookEvento`; a retry does not apply the change twice.
+- **Test:** `npm run webhook:simular` sends a valid event (200), the same one again (200 duplicate) and one with a fake
+  signature (401). In this project the provider is simulated with that script, which signs exactly like a real one.
 
-## 5. gRPC (módulo independiente)
+## 5. gRPC (standalone module)
 
-`npm run grpc:demo` levanta **dos procesos**: `notificaciones-service` (servidor, puerto 50051) y `notas-service`
-(cliente).
+`npm run grpc:demo` starts **two processes**: `notificaciones-service` (server, port 50051) and `notas-service`
+(client).
 
-- **Contrato:** `services/grpc/notificaciones.proto` (Protocol Buffers, `proto3`).
-- **Llamada unaria** `SendNotice`: una petición y una respuesta.
-- **Streaming del servidor** `WatchDelivery`: el servidor envía PENDIENTE → ENVIADA → ENTREGADA.
-- **Deadline de 3 s** en el cliente, **token en metadatos** (`authorization: Bearer ...`) y códigos de estado gRPC
+- **Contract:** `services/grpc/notificaciones.proto` (Protocol Buffers, `proto3`).
+- **Unary call** `SendNotice`: one request and one response.
+- **Server streaming** `WatchDelivery`: the server sends PENDIENTE → ENVIADA → ENTREGADA (pending → sent → delivered).
+- **3 s deadline** on the client, **token in metadata** (`authorization: Bearer ...`) and gRPC status codes
   (`UNAUTHENTICATED`, `INVALID_ARGUMENT`, `NOT_FOUND`).
-- Viaja sobre **HTTP/2** con mensajes binarios. En local sin TLS; en producción `ServerCredentials.createSsl`.
-- No se usa desde el navegador porque los navegadores no hablan gRPC directamente (necesitarían gRPC-Web).
+- It travels over **HTTP/2** with binary messages. Locally without TLS; in production `ServerCredentials.createSsl`.
+- It is not used from the browser because browsers cannot speak gRPC directly (they would need gRPC-Web).
 
-## 6. SOAP (módulo independiente)
+## 6. SOAP (standalone module)
 
-`npm run soap:demo` levanta el servicio en `http://localhost:8001/soap/academic?wsdl`, lo consume y muestra el XML.
+`npm run soap:demo` starts the service at `http://localhost:8001/soap/academic?wsdl`, consumes it and prints the XML.
 
-### Partes del WSDL (`services/soap/academic.wsdl`)
+### Parts of the WSDL (`services/soap/academic.wsdl`)
 
-| Sección | Contenido en este servicio |
+| Section | Content in this service |
 | --- | --- |
-| `types` | Esquema XSD: `GetGradesRequest` (studentEmail, period opcional), `GetGradesResponse` (studentName, average, lista de `Grade`) |
-| `message` | `GetGradesInput` y `GetGradesOutput`, cada uno con una parte `parameters` |
-| `portType` | La interfaz: operación `GetGrades` con su entrada y salida |
-| `binding` | Cómo viaja: SOAP sobre HTTP, estilo `document/literal`, `soapAction="urn:uce:academic#GetGrades"` |
-| `service` | Dónde está: `http://localhost:8001/soap/academic` |
+| `types` | XSD schema: `GetGradesRequest` (studentEmail, optional period), `GetGradesResponse` (studentName, average, list of `Grade`) |
+| `message` | `GetGradesInput` and `GetGradesOutput`, each with a `parameters` part |
+| `portType` | The interface: the `GetGrades` operation with its input and output |
+| `binding` | How it travels: SOAP over HTTP, `document/literal` style, `soapAction="urn:uce:academic#GetGrades"` |
+| `service` | Where it lives: `http://localhost:8001/soap/academic` |
 
-### Mensaje enviado
+### Message sent
 
 ```xml
 <soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
   <soap:Header>
-    <wsse:Security> <!-- WS-Security: UsernameToken con usuario y clave del servicio -->
+    <wsse:Security> <!-- WS-Security: UsernameToken with the service's username and password -->
       <wsse:UsernameToken><wsse:Username>servicio-academico</wsse:Username><wsse:Password>...</wsse:Password></wsse:UsernameToken>
     </wsse:Security>
   </soap:Header>
@@ -175,17 +180,17 @@ sequenceDiagram
 </soap:Envelope>
 ```
 
-- Si los datos son inválidos o las credenciales son falsas, responde un `soap:Fault`.
-- Se usa SOAP 1.1 por compatibilidad con la librería; SOAP 1.2 cambia el namespace del Envelope
-  (`http://www.w3.org/2003/05/soap-envelope`) y el tipo de contenido (`application/soap+xml`).
+- If the data is invalid or the credentials are fake, it responds with a `soap:Fault`.
+- SOAP 1.1 is used for library compatibility; SOAP 1.2 changes the Envelope namespace
+  (`http://www.w3.org/2003/05/soap-envelope`) and the content type (`application/soap+xml`).
 
-## 7. Comparaciones (para la defensa)
+## 7. Comparisons (for the defense)
 
-| Pregunta | Respuesta corta |
+| Question | Short answer |
 | --- | --- |
-| ¿REST o GraphQL para el CRUD? | REST: simple, cacheable y con códigos HTTP. GraphQL se agregó para consultas donde el cliente elige los campos. |
-| ¿WebSocket o webhook? | WebSocket: conexión persistente navegador–servidor. Webhook: un POST por evento entre dos servidores. |
-| ¿Por qué gRPC entre servicios? | Contrato estricto en `.proto`, binario rápido sobre HTTP/2, streaming y deadlines. |
-| ¿Cuándo SOAP? | Para integrarse con sistemas bancarios, gubernamentales o heredados que exigen WSDL y WS-Security. |
-| ¿Qué es idempotencia? | Repetir la misma petición produce el mismo resultado; clave en webhooks porque el proveedor reintenta. |
-| ¿Por qué el token del WebSocket dura 5 min? | Viaja en la URL; si se filtra en un log, caduca rápido. Solo sirve para abrir la conexión. |
+| REST or GraphQL for CRUD? | REST: simple, cacheable and with HTTP status codes. GraphQL was added for queries where the client chooses the fields. |
+| WebSocket or webhook? | WebSocket: persistent browser–server connection. Webhook: one POST per event between two servers. |
+| Why gRPC between services? | Strict contract in `.proto`, fast binary format over HTTP/2, streaming and deadlines. |
+| When SOAP? | To integrate with banking, government or legacy systems that require WSDL and WS-Security. |
+| What is idempotency? | Repeating the same request produces the same result; key for webhooks because the provider retries. |
+| Why does the WebSocket token last 5 min? | It travels in the URL; if it leaks into a log, it expires quickly. It is only used to open the connection. |
