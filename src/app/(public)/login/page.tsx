@@ -7,7 +7,7 @@ import { LoginForm } from "./LoginForm";
 export const metadata: Metadata = { title: "Sign in" };
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ callbackUrl?: string }> }) {
-  // Redirect existing sessions instead of showing the sign-in form.
+  // If already signed in, there is no reason to show the login screen.
   if (await auth()) redirect("/dashboard");
   const { callbackUrl } = await searchParams;
 
