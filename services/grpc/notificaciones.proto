@@ -1,0 +1,35 @@
+// Contrato gRPC entre microservicios – Responsable: Sarith Chamorro
+// notas-service (cliente) llama a notificaciones-service (servidor).
+// Protocol Buffers: mensajes binarios y tipados que viajan sobre HTTP/2.
+syntax = "proto3";
+
+package academico;
+
+service Notificaciones {
+  // Llamada UNARIA: una petición, una respuesta.
+  rpc SendNotice (NoticeRequest) returns (NoticeReply);
+  // STREAMING DEL SERVIDOR: una petición, varias respuestas en el tiempo.
+  rpc WatchDelivery (DeliveryFilter) returns (stream DeliveryEvent);
+}
+
+message NoticeRequest {
+  string student_id = 1;  // a quién se notifica
+  string title = 2;
+  string text = 3;
+}
+
+message NoticeReply {
+  string id = 1;          // id de la notificación creada
+  string status = 2;      // PENDIENTE
+  string created_at = 3;
+}
+
+message DeliveryFilter {
+  string notice_id = 1;
+}
+
+message DeliveryEvent {
+  string notice_id = 1;
+  string status = 2;      // PENDIENTE → ENVIADA → ENTREGADA
+  string at = 3;
+}

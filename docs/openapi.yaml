@@ -1,0 +1,207 @@
+openapi: 3.1.0
+info:
+  title: API REST – Sistema de Gestión Académica UCE
+  version: 1.0.0
+  description: >
+    Contrato de la API REST. Autenticación por cookie de sesión de Auth.js (HttpOnly).
+    Responsable: Sarith Chamorro.
+servers:
+  - url: http://localhost:3000/api
+security:
+  - sesion: []
+components:
+  securitySchemes:
+    sesion:
+      type: apiKey
+      in: cookie
+      name: authjs.session-token
+  parameters:
+    q: { name: q, in: query, schema: { type: string, maxLength: 80 }, description: Búsqueda por texto }
+    page: { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+    pageSize: { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 10 } }
+    id: { name: id, in: path, required: true, schema: { type: string } }
+  responses:
+    Error400: { description: Datos inválidos, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    Error401: { description: Sin sesión, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    Error403: { description: Sin permiso, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    Error404: { description: No encontrado, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    Error409: { description: Registro duplicado, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  schemas:
+    Error:
+      type: object
+      properties:
+        error: { type: string, example: No tienes permiso para realizar esta acción. }
+        campos:
+          type: array
+          items: { type: object, properties: { campo: { type: string }, mensaje: { type: string } } }
+    Meta:
+      type: object
+      properties: { total: { type: integer }, page: { type: integer }, pageSize: { type: integer }, totalPages: { type: integer } }
+    Rol: { type: string, enum: [ADMIN, DOCENTE, ESTUDIANTE] }
+    Usuario:
+      type: object
+      properties:
+        id: { type: string }
+        nombre: { type: string }
+        email: { type: string, format: email }
+        rol: { $ref: "#/components/schemas/Rol" }
+        activo: { type: boolean }
+    UsuarioCrear:
+      type: object
+      required: [nombre, email, password, rol]
+      properties:
+        nombre: { type: string, minLength: 3 }
+        email: { type: string, format: email }
+        password: { type: string, minLength: 8, description: Letras y números }
+        rol: { $ref: "#/components/schemas/Rol" }
+    Materia:
+      type: object
+      properties:
+        id: { type: string }
+        codigo: { type: string, example: PW-701 }
+        nombre: { type: string }
+        creditos: { type: integer }
+        semestre: { type: integer }
+        docente: { type: object, properties: { id: { type: string }, nombre: { type: string } } }
+    MateriaCrear:
+      type: object
+      required: [codigo, nombre, creditos, semestre, docenteId]
+      properties:
+        codigo: { type: string, pattern: "^[A-Z]{2,4}-\\d{3}$" }
+        nombre: { type: string }
+        creditos: { type: integer, minimum: 1, maximum: 10 }
+        semestre: { type: integer, minimum: 1, maximum: 10 }
+        docenteId: { type: string }
+        carreraId: { type: string }
+    MatriculaCrear:
+      type: object
+      required: [estudianteId, materiaId, periodo]
+      properties:
+        estudianteId: { type: string }
+        materiaId: { type: string }
+        periodo: { type: string, example: "2026-2" }
+    TipoNota: { type: string, enum: [PARCIAL1, PARCIAL2, FINAL] }
+    Nota:
+      type: object
+      properties:
+        id: { type: string }
+        tipo: { $ref: "#/components/schemas/TipoNota" }
+        valor: { type: number, minimum: 0, maximum: 10 }
+        periodo: { type: string }
+        estudiante: { type: object, properties: { id: { type: string }, nombre: { type: string } } }
+        materia: { type: object, properties: { id: { type: string }, codigo: { type: string }, nombre: { type: string } } }
+        actualizadaEn: { type: string, format: date-time }
+    NotaRegistrar:
+      type: object
+      required: [matriculaId, tipo, valor]
+      properties:
+        matriculaId: { type: string }
+        tipo: { $ref: "#/components/schemas/TipoNota" }
+        valor: { type: number, minimum: 0, maximum: 10, multipleOf: 0.01 }
+    AsistenciaRegistrar:
+      type: object
+      required: [materiaId, fecha, registros]
+      properties:
+        materiaId: { type: string }
+        fecha: { type: string, format: date }
+        registros:
+          type: array
+          items:
+            type: object
+            required: [matriculaId, estado]
+            properties:
+              matriculaId: { type: string }
+              estado: { type: string, enum: [PRESENTE, AUSENTE, ATRASO] }
+    AnuncioCrear:
+      type: object
+      required: [titulo, contenido]
+      properties: { titulo: { type: string, minLength: 5 }, contenido: { type: string, minLength: 10 } }
+paths:
+  /usuarios:
+    get:
+      summary: Listar usuarios (ADMIN)
+      parameters: [{ $ref: "#/components/parameters/q" }, { $ref: "#/components/parameters/page" }, { $ref: "#/components/parameters/pageSize" }, { name: rol, in: query, schema: { $ref: "#/components/schemas/Rol" } }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, properties: { datos: { type: array, items: { $ref: "#/components/schemas/Usuario" } }, meta: { $ref: "#/components/schemas/Meta" } } } } } }
+        "401": { $ref: "#/components/responses/Error401" }
+        "403": { $ref: "#/components/responses/Error403" }
+    post:
+      summary: Crear usuario (ADMIN)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/UsuarioCrear" } } } }
+      responses:
+        "201": { description: Creado, content: { application/json: { schema: { $ref: "#/components/schemas/Usuario" } } } }
+        "400": { $ref: "#/components/responses/Error400" }
+        "409": { $ref: "#/components/responses/Error409" }
+  /usuarios/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get: { summary: Ver usuario (ADMIN o el propio), responses: { "200": { description: OK }, "403": { $ref: "#/components/responses/Error403" }, "404": { $ref: "#/components/responses/Error404" } } }
+    patch: { summary: Editar usuario (ADMIN), responses: { "200": { description: OK }, "400": { $ref: "#/components/responses/Error400" } } }
+    delete: { summary: Eliminar usuario (ADMIN), responses: { "204": { description: Eliminado } } }
+  /materias:
+    get:
+      summary: Listar materias (filtrado por rol)
+      parameters: [{ $ref: "#/components/parameters/q" }, { $ref: "#/components/parameters/page" }, { $ref: "#/components/parameters/pageSize" }, { name: docenteId, in: query, schema: { type: string } }]
+      responses: { "200": { description: OK, content: { application/json: { schema: { type: object, properties: { datos: { type: array, items: { $ref: "#/components/schemas/Materia" } }, meta: { $ref: "#/components/schemas/Meta" } } } } } } }
+    post:
+      summary: Crear materia (ADMIN)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/MateriaCrear" } } } }
+      responses: { "201": { description: Creada }, "400": { $ref: "#/components/responses/Error400" }, "409": { $ref: "#/components/responses/Error409" } }
+  /materias/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get: { summary: Ver materia, responses: { "200": { description: OK }, "403": { $ref: "#/components/responses/Error403" } } }
+    patch: { summary: Editar materia (ADMIN), responses: { "200": { description: OK } } }
+    delete: { summary: Eliminar materia (ADMIN), responses: { "204": { description: Eliminada }, "409": { $ref: "#/components/responses/Error409" } } }
+  /matriculas:
+    get:
+      summary: Listar matrículas (filtrado por rol)
+      parameters: [{ $ref: "#/components/parameters/q" }, { $ref: "#/components/parameters/page" }, { name: materiaId, in: query, schema: { type: string } }, { name: periodo, in: query, schema: { type: string } }]
+      responses: { "200": { description: OK } }
+    post:
+      summary: Matricular estudiante (ADMIN)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/MatriculaCrear" } } } }
+      responses: { "201": { description: Creada }, "409": { $ref: "#/components/responses/Error409" } }
+  /matriculas/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    delete: { summary: Anular matrícula (ADMIN), responses: { "204": { description: Eliminada } } }
+  /notas:
+    get:
+      summary: Listar notas (estudiante las propias, docente las de sus materias, admin todas)
+      parameters: [{ $ref: "#/components/parameters/q" }, { $ref: "#/components/parameters/page" }, { name: estudianteId, in: query, schema: { type: string } }, { name: materiaId, in: query, schema: { type: string } }, { name: tipo, in: query, schema: { $ref: "#/components/schemas/TipoNota" } }]
+      responses: { "200": { description: OK, content: { application/json: { schema: { type: object, properties: { datos: { type: array, items: { $ref: "#/components/schemas/Nota" } }, meta: { $ref: "#/components/schemas/Meta" } } } } } }, "403": { $ref: "#/components/responses/Error403" } }
+    post:
+      summary: Registrar o actualizar nota (DOCENTE de la materia). Notifica por WebSocket.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NotaRegistrar" } } } }
+      responses: { "201": { description: Guardada, content: { application/json: { schema: { $ref: "#/components/schemas/Nota" } } } }, "400": { $ref: "#/components/responses/Error400" }, "403": { $ref: "#/components/responses/Error403" } }
+  /notas/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get: { summary: Ver nota, responses: { "200": { description: OK }, "403": { $ref: "#/components/responses/Error403" } } }
+    patch: { summary: Cambiar valor (DOCENTE de la materia), responses: { "200": { description: OK } } }
+    delete: { summary: Eliminar nota (DOCENTE de la materia), responses: { "204": { description: Eliminada } } }
+  /asistencias:
+    get:
+      summary: Lista de la clase (DOCENTE de la materia o ADMIN)
+      parameters: [{ name: materiaId, in: query, required: true, schema: { type: string } }, { name: fecha, in: query, schema: { type: string, format: date } }]
+      responses: { "200": { description: OK } }
+    post:
+      summary: Guardar asistencia de una fecha (DOCENTE de la materia)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/AsistenciaRegistrar" } } } }
+      responses: { "201": { description: Guardada }, "400": { $ref: "#/components/responses/Error400" } }
+  /anuncios:
+    get: { summary: Listar anuncios (público), security: [], responses: { "200": { description: OK } } }
+    post:
+      summary: Publicar anuncio (ADMIN). Regenera la página ISR /anuncios.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/AnuncioCrear" } } } }
+      responses: { "201": { description: Publicado } }
+  /notificaciones:
+    get: { summary: Últimas notificaciones del usuario, responses: { "200": { description: OK } } }
+    patch: { summary: Marcar como leídas las propias, responses: { "200": { description: OK } } }
+  /notificaciones/token:
+    get: { summary: Token de 5 minutos para abrir el WebSocket, responses: { "200": { description: OK } } }
+  /public/materias:
+    get: { summary: Catálogo público para el módulo Jamstack (sin sesión), security: [], responses: { "200": { description: OK } } }
+  /webhooks/email:
+    post:
+      summary: Receptor de webhook del proveedor de correo/SMS (firma HMAC)
+      security: []
+      parameters: [{ name: x-signature, in: header, required: true, schema: { type: string } }, { name: x-timestamp, in: header, required: true, schema: { type: string } }]
+      responses: { "200": { description: Recibido o duplicado }, "401": { description: Firma inválida o expirado } }

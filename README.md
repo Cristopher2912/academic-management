@@ -20,13 +20,21 @@ Zustand · React Hook Form + Zod · Formik · Chakra UI · Material UI · GraphQ
 ## Instalación
 
 ```bash
-git clone <url-del-repositorio>
+git clone --branch cristopher/renderizado https://github.com/Cristopher2912/gestion-academica.git
 cd gestion-academica
-npm install
+npm ci
 cp .env.example .env        # en Windows: copy .env.example .env
 ```
 
-Completar `.env` (como mínimo `DATABASE_URL` y `AUTH_SECRET`).
+Completar `.env`: `DATABASE_URL` y secretos propios para `AUTH_SECRET`,
+`WS_INTERNAL_SECRET`, `WS_TOKEN_SECRET` y `WEBHOOK_SECRET`. Generar cada secreto
+con `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`.
+No publicar `.env`. Gemini es opcional; sin clave se usa el análisis por reglas.
+
+La rama `cristopher/renderizado` contiene la entrega ejecutable integrada.
+Los paquetes originales 2 a 5 están incorporados como soporte y sus correcciones
+de compatibilidad están identificadas en Git. No se crearon commits en nombre
+de otros integrantes. `main` conserva la base hasta revisar los Pull Requests.
 
 Base de datos local con Docker (opcional):
 
@@ -37,7 +45,7 @@ docker compose up -d
 Crear las tablas y cargar datos de prueba:
 
 ```bash
-npm run db:migrate
+npx prisma migrate deploy
 npm run db:seed
 ```
 
@@ -47,6 +55,50 @@ Levantar la aplicación:
 npm run dev          # http://localhost:3000
 npm run ws:dev       # servidor WebSocket (otra terminal)
 ```
+
+Para demostrar SSG e ISR, usar `npm run build` y luego `npm start`, con PostgreSQL
+disponible durante el build. Iniciar también `npm run ws:dev` para la campana.
+Si se cambia el puerto, actualizar `AUTH_URL`, `NEXT_PUBLIC_APP_URL` y
+`ALLOWED_ORIGINS` en `.env`; el servidor debe iniciarse con ese mismo puerto.
+
+## Verificación de la entrega
+
+```bash
+npm run lint
+npm run typecheck
+npm test
+npx playwright install chromium
+npm run test:e2e
+```
+
+La suite E2E compila e inicia una instancia nueva de **producción**, en el origen
+de `AUTH_URL` (3000 con el `.env.example`), para comprobar también SSG e ISR.
+Mantener ese puerto libre y la base
+de prueba disponible; el WebSocket debe estar iniciado en otra terminal. Utilizar
+una base de pruebas: los flujos crean anuncios y actualizan notas de demostración.
+`E2E_BASE_URL` permite escoger otro puerto local; `E2E_SERVER_COMMAND` permite
+indicar el comando de arranque cuando la compilación ya está preparada.
+
+En PowerShell, por ejemplo: `$env:E2E_BASE_URL="http://localhost:3200"` y luego
+`npm run test:e2e`, manteniendo las URLs de `.env` en ese mismo origen.
+
+La evidencia está en [docs/verificacion-cristopher.md](docs/verificacion-cristopher.md).
+La guía de exposición está en [docs/defensa-cristopher.md](docs/defensa-cristopher.md).
+
+## Jamstack
+
+Con la aplicación principal funcionando:
+
+```bash
+cd jamstack
+npm ci
+npm run build
+npm run preview
+```
+
+La API se busca en `http://localhost:3000` por defecto. Para otro puerto, definir
+`API_URL` antes del build (PowerShell: `$env:API_URL="http://localhost:3200"`).
+`preview` sirve el directorio estático `out/` en el puerto 3002.
 
 ## Scripts
 
