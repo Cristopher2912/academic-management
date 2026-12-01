@@ -1,29 +1,32 @@
-# Base de datos – Sistema de Gestión Académica
+# Database – Academic Management System
 
-**Responsable:** Sarith Chamorro (backend e integraciones)
-**Archivos:** `prisma/schema.prisma`, `prisma/seed.ts`, `src/lib/db.ts`
+**Owner:** Sarith Chamorro (backend and integrations)
+**Files:** `prisma/schema.prisma`, `prisma/seed.ts`, `src/lib/db.ts`
 
-## 1. Tecnología
+## 1. Technology
 
-- **PostgreSQL 16:** base de datos relacional (RF-09: persistencia real).
-- **Prisma 6:** ORM de TypeScript. A partir de `schema.prisma` genera las tablas (migraciones) y un cliente con tipos.
-  Todas las consultas de Prisma son **parametrizadas**, por eso los datos del usuario nunca se mezclan con el SQL
-  (MON-04, OWASP A05 Injection).
+- **PostgreSQL 16:** relational database (RF-09: real persistence).
+- **Prisma 6:** TypeScript ORM. From `schema.prisma` it generates the tables (migrations) and a typed client.
+  Every Prisma query is **parameterized**, so user data is never mixed with the SQL (MON-04, OWASP A05 Injection).
 
-## 2. Diagrama entidad–relación
+## 2. Entity–relationship diagram
+
+Model and field names are in Spanish because that is how they are defined in the schema: `Materia` (course),
+`Matricula` (enrollment), `Nota` (grade), `Asistencia` (attendance), `Notificacion` (notification), `Carrera` (degree
+program), `Anuncio` (announcement), `AuditoriaNota` (grade audit log), `WebhookEvento` (webhook event).
 
 ```mermaid
 erDiagram
-    User ||--o{ Materia : "dicta (docente)"
-    User ||--o{ Matricula : "se matricula (estudiante)"
-    User ||--o{ Nota : "registra (docente)"
-    User ||--o{ Notificacion : recibe
-    User ||--o{ AuditoriaNota : "realiza cambio"
-    Carrera ||--o{ Materia : contiene
-    Materia ||--o{ Matricula : tiene
-    Matricula ||--o{ Nota : tiene
-    Matricula ||--o{ Asistencia : tiene
-    Nota ||--o{ AuditoriaNota : "historial"
+    User ||--o{ Materia : "teaches (teacher)"
+    User ||--o{ Matricula : "enrolls (student)"
+    User ||--o{ Nota : "records (teacher)"
+    User ||--o{ Notificacion : receives
+    User ||--o{ AuditoriaNota : "makes change"
+    Carrera ||--o{ Materia : contains
+    Materia ||--o{ Matricula : has
+    Matricula ||--o{ Nota : has
+    Matricula ||--o{ Asistencia : has
+    Nota ||--o{ AuditoriaNota : "history"
 
     User {
         string id PK
@@ -93,97 +96,97 @@ erDiagram
     }
 ```
 
-## 3. Decisiones de diseño (para la defensa)
+## 3. Design decisions (for the defense)
 
-| Decisión | Por qué |
+| Decision | Why |
 | --- | --- |
-| Un solo modelo `User` con campo `rol` | Los tres roles comparten login; el rol decide los permisos (RF-02). |
-| `Matricula` entre `User` y `Materia` | Es una relación muchos a muchos con datos propios (periodo); de ella cuelgan notas y asistencia. |
-| `@@unique([estudianteId, materiaId, periodo])` | Impide matricular dos veces al mismo estudiante en la misma materia y periodo. |
-| `@@unique([matriculaId, tipo])` en `Nota` | Solo hay un Parcial 1, un Parcial 2 y un Final por matrícula. |
-| `valor Decimal(4,2)` | Las notas van de 0.00 a 10.00; `Decimal` evita errores de redondeo de `Float`. |
-| `passwordHash` con bcrypt (coste 12) | La contraseña nunca se guarda en texto plano (OWASP A04, MON-02). |
-| `AuditoriaNota` de solo agregar | Cada cambio de nota guarda quién, cuándo, valor anterior y nuevo. Si se borra la nota, la auditoría queda (`SetNull`). |
-| `WebhookEvento` con el id del proveedor como clave | Los proveedores reintentan los webhooks; guardar el id permite ignorar duplicados (idempotencia). |
-| `onDelete: Restrict` en docente de `Materia` | No se puede borrar un docente que todavía dicta materias. |
-| Índices en `rol`, `nombre`, `materiaId+periodo` | Aceleran la búsqueda, los filtros y la paginación del panel admin (RF-05). |
-| `Carrera` y `Anuncio` | Son la fuente de las páginas públicas `/carreras` (SSG) y `/anuncios` (ISR). |
+| A single `User` model with a `rol` field | The three roles share the login; the role decides the permissions (RF-02). |
+| `Matricula` between `User` and `Materia` | It is a many-to-many relation with its own data (the term); grades and attendance hang from it. |
+| `@@unique([estudianteId, materiaId, periodo])` | Prevents enrolling the same student twice in the same course and term. |
+| `@@unique([matriculaId, tipo])` on `Nota` | There is only one first partial, one second partial and one final per enrollment. |
+| `valor Decimal(4,2)` | Grades go from 0.00 to 10.00; `Decimal` avoids `Float` rounding errors. |
+| `passwordHash` with bcrypt (cost 12) | The password is never stored in plain text (OWASP A04, MON-02). |
+| Append-only `AuditoriaNota` | Every grade change stores who, when, the previous value and the new one. If the grade is deleted, the audit record stays (`SetNull`). |
+| `WebhookEvento` keyed by the provider's id | Providers retry webhooks; storing the id lets us ignore duplicates (idempotency). |
+| `onDelete: Restrict` on the teacher of a `Materia` | A teacher who still teaches courses cannot be deleted. |
+| Indexes on `rol`, `nombre`, `materiaId+periodo` | They speed up search, filters and pagination in the admin panel (RF-05). |
+| `Carrera` and `Anuncio` | They feed the public pages `/carreras` (SSG) and `/anuncios` (ISR). |
 
-## 4. Cómo crear la base de datos
+## 4. How to create the database
 
-### Opción A: Neon (en la nube, recomendado para desplegar)
+### Option A: Neon (cloud, recommended for deployment)
 
-1. Crear una cuenta gratis en https://neon.tech y un proyecto llamado `gestion-academica`.
-2. Copiar la *connection string* (empieza con `postgresql://`).
-3. Pegarla en `.env` como `DATABASE_URL="..."`.
+1. Create a free account at https://neon.tech and a project named `gestion-academica`.
+2. Copy the *connection string* (it starts with `postgresql://`).
+3. Paste it into `.env` as `DATABASE_URL="..."`.
 
-### Opción B: Docker (local)
+### Option B: Docker (local)
 
 ```bash
 docker compose up -d
 ```
 
-La `DATABASE_URL` de `.env.example` ya apunta a ese contenedor.
+The `DATABASE_URL` in `.env.example` already points to that container.
 
-### Crear tablas y cargar datos
+### Create the tables and load the data
 
 ```bash
-npm run db:migrate      # pide un nombre: escribir "init"
-npm run db:seed         # carga los datos de prueba
-npm run db:studio       # abre un explorador visual en http://localhost:5555
+npm run db:migrate      # asks for a name: type "init"
+npm run db:seed         # loads the seed data
+npm run db:studio       # opens a visual browser at http://localhost:5555
 ```
 
-## 5. Datos de prueba
+## 5. Seed data
 
-El seed borra todo y crea siempre los mismos datos (semilla fija):
+The seed deletes everything and always creates the same data (fixed random seed):
 
-| Dato | Cantidad |
+| Data | Amount |
 | --- | --- |
-| Administrador | 1 |
-| Docentes | 3 |
-| Estudiantes | 20 |
-| Carreras | 3 |
-| Materias (7.º semestre, periodo 2026-2) | 6 |
-| Matrículas (4 materias por estudiante) | 80 |
-| Notas (Parcial 1 y Parcial 2) | 160 |
-| Asistencias (8 clases por matrícula) | 640 |
-| Anuncios | 3 |
+| Administrator | 1 |
+| Teachers | 3 |
+| Students | 20 |
+| Degree programs | 3 |
+| Courses (7th semester, term 2026-2) | 6 |
+| Enrollments (4 courses per student) | 80 |
+| Grades (first and second partial) | 160 |
+| Attendance records (8 classes per enrollment) | 640 |
+| Announcements | 3 |
 
-Contraseña de todos: `SEED_PASSWORD` de `.env` (por defecto `Uce2026*Demo`). **Solo para pruebas.**
+Password for every user: `SEED_PASSWORD` in `.env` (`Uce2026*Demo` by default). **For testing only.**
 
-| Rol | Nombre | Correo |
+| Role | Name | Email |
 | --- | --- | --- |
-| Administrador | Administrador General | admin@uce.edu.ec |
-| Docente | María Fernández (Programación Web, Seguridad Informática) | mfernandez@uce.edu.ec |
-| Docente | Carlos Jaramillo (Bases de Datos, Redes) | cjaramillo@uce.edu.ec |
-| Docente | Lucía Villacís (Ingeniería de Software II, Gestión de Proyectos) | lvillacis@uce.edu.ec |
-| Estudiante | Juan Pérez | jperez@uce.edu.ec |
-| Estudiante | Ana Guerrero | aguerrero@uce.edu.ec |
-| Estudiante | Luis Cevallos | lcevallos@uce.edu.ec |
-| Estudiante | (17 más) | inicial del nombre + apellido @uce.edu.ec |
+| Administrator | Administrador General | admin@uce.edu.ec |
+| Teacher | María Fernández (Web Programming, Information Security) | mfernandez@uce.edu.ec |
+| Teacher | Carlos Jaramillo (Databases, Networks) | cjaramillo@uce.edu.ec |
+| Teacher | Lucía Villacís (Software Engineering II, Project Management) | lvillacis@uce.edu.ec |
+| Student | Juan Pérez | jperez@uce.edu.ec |
+| Student | Ana Guerrero | aguerrero@uce.edu.ec |
+| Student | Luis Cevallos | lcevallos@uce.edu.ec |
+| Student | (17 more) | first initial + last name @uce.edu.ec |
 
-## 6. Uso desde el código
+## 6. Using it from the code
 
 ```ts
 import { db } from "@/lib/db";
 
-// Consulta parametrizada: Prisma envía studentId como parámetro, no como texto del SQL.
+// Parameterized query: Prisma sends studentId as a parameter, not as SQL text.
 const notas = await db.nota.findMany({
   where: { matricula: { estudianteId: studentId } },
   include: { matricula: { include: { materia: true } } },
 });
 ```
 
-`db` solo se usa en código de servidor (Server Components, Route Handlers, Server Actions), nunca en `"use client"`.
+`db` is only used in server code (Server Components, Route Handlers, Server Actions), never in `"use client"`.
 
-## 7. Preguntas probables en la defensa
+## 7. Likely defense questions
 
-- **¿Por qué Prisma y no SQL directo?** Tipos generados, migraciones versionadas y consultas parametrizadas por defecto.
-- **¿Qué es una migración?** Un archivo SQL versionado en `prisma/migrations` que lleva la BD de un estado al siguiente; se
-  aplica igual en todas las computadoras y en producción (`prisma migrate deploy`).
-- **¿Cómo se evita la inyección SQL?** Prisma separa la consulta de los datos. Si hiciera falta SQL manual, se usa
-  `db.$queryRaw` con plantillas, que también envía parámetros.
-- **¿Por qué el singleton en `db.ts`?** En desarrollo Next.js recarga módulos; sin singleton se abriría una conexión nueva
-  cada vez y se agotarían.
-- **¿Qué relación hay entre notas y estudiantes?** Indirecta: `User → Matricula → Nota`. Así una nota siempre pertenece a
-  una materia y un periodo concretos.
+- **Why Prisma and not raw SQL?** Generated types, versioned migrations and parameterized queries by default.
+- **What is a migration?** A versioned SQL file in `prisma/migrations` that moves the database from one state to the
+  next; it is applied the same way on every computer and in production (`prisma migrate deploy`).
+- **How is SQL injection prevented?** Prisma separates the query from the data. If manual SQL were needed, `db.$queryRaw`
+  with templates also sends parameters.
+- **Why the singleton in `db.ts`?** In development Next.js reloads modules; without the singleton a new connection would
+  be opened each time until they run out.
+- **How are grades related to students?** Indirectly: `User → Matricula → Nota`. That way a grade always belongs to a
+  specific course and term.
