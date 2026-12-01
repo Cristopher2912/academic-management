@@ -54,7 +54,7 @@ Before starting: complete `.env`, `npm run db:seed` just run, and Postman with t
 
 | Step | Terminal or window | What appears | What I say |
 | --- | --- | --- | --- |
-| 1 | `npm run dev` and `npm run ws:dev` | `servidor WebSocket en ws://localhost:8080` | "The API and the real-time server are separate processes." |
+| 1 | `npm run dev` and `npm run ws:dev` | `[ws] WebSocket server at ws://localhost:8080` | "The API and the real-time server are separate processes." |
 | 2 | `npm run db:studio` | Tables `User`, `Matricula`, `Nota`, `AuditoriaNota` | "This is the model; a grade hangs from an enrollment." |
 | 3 | Postman → folder 1 → *Run* | All green: 201, 200, 409, 204 | "Full CRUD with validation; the 409 comes from the unique constraint." |
 | 4 | Postman → folders 3 and 4 | 403, 401, 400 | "A student cannot list users: permissions are checked on the server." |

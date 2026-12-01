@@ -134,15 +134,14 @@ Because of that it:
 ## 5. Errors
 
 GraphQL errors do not change the HTTP status: the response carries an `errors` array and the code goes in
-`extensions.code`. The server never returns internal details (stack traces, SQL). The messages are in Spanish because
-the app's UI is.
+`extensions.code`. The server never returns internal details (stack traces, SQL).
 
-| Case | Message (meaning) | `extensions.code` |
+| Case | Message | `extensions.code` |
 | --- | --- | --- |
-| No session | Debes iniciar sesión. (You must log in.) | `401` |
-| Student queries another student | No tienes permiso para realizar esta acción. (You are not allowed to do this.) | `403` |
-| Teacher records a grade in a course they don't teach | No tienes permiso para realizar esta acción. | `403` |
-| Value `10.5` or `8.555` | Datos inválidos. (Invalid data.) | `400` |
+| No session | You must log in. | `401` |
+| Student queries another student | You are not allowed to perform this action. | `403` |
+| Teacher records a grade in a course they don't teach | You are not allowed to perform this action. | `403` |
+| Value `10.5` or `8.555` | Invalid data. | `400` |
 | Unexpected error | Unexpected error. | — |
 
 Example:
@@ -150,7 +149,7 @@ Example:
 ```json
 {
   "errors": [
-    { "message": "No tienes permiso para realizar esta acción.", "path": ["notasPorEstudiante"], "extensions": { "code": "403" } }
+    { "message": "You are not allowed to perform this action.", "path": ["notasPorEstudiante"], "extensions": { "code": "403" } }
   ],
   "data": null
 }
@@ -178,10 +177,10 @@ query {
 }
 ```
 
-Response ("The query is too deep (7). Maximum allowed: 5."):
+Response:
 
 ```json
-{ "errors": [ { "message": "La consulta es demasiado profunda (7). Máximo permitido: 5." } ] }
+{ "errors": [ { "message": "The query is too deep (7). Maximum allowed: 5." } ] }
 ```
 
 ## 7. Testing without GraphiQL (PowerShell)

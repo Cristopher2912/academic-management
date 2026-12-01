@@ -2352,8 +2352,7 @@
 							"script": {
 								"type": "text/javascript",
 								"exec": [
-									"// The server message is in Spanish: \"La consulta es demasiado profunda (7). Máximo permitido: 5.\"",
-									"pm.test(\"Rejected by the depth limit\", () => pm.expect(JSON.stringify(pm.response.json().errors)).to.include(\"demasiado profunda\"));"
+									"pm.test(\"Rejected by the depth limit\", () => pm.expect(JSON.stringify(pm.response.json().errors)).to.include(\"too deep\"));"
 								]
 							}
 						}
