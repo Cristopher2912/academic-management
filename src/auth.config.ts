@@ -1,6 +1,8 @@
 /**
- * Shared Auth.js configuration for proxy.ts and auth.ts — Kevin Tenorio.
- * Keep database imports out of this configuration because the proxy runs before each request.
+ * Shared Auth.js configuration for proxy.ts and auth.ts – Owner: Kevin Tenorio
+ *
+ * The database is NOT imported here: this config is also used by proxy
+ * (formerly "middleware"), which runs before every request.
  */
 import type { NextAuthConfig } from "next-auth";
 import type { Role } from "@prisma/client";
@@ -24,7 +26,7 @@ export const authConfig = {
       const rule = rules.find((r) => nextUrl.pathname === r.prefix || nextUrl.pathname.startsWith(`${r.prefix}/`));
       if (!rule) return true; // public route
       const user = auth?.user;
-      if (!user) return false; // no session → Auth.js redirects to /login
+      if (!user) return false; // no session -> Auth.js redirects to /login
       if (!rule.roles.includes(user.role)) {
         // Signed in without permission: deny access and redirect to the dashboard.
         return Response.redirect(new URL("/dashboard?denied=1", nextUrl));
