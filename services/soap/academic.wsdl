@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Academic SOAP service WSDL contract — Sarith Chamorro
+  Document/literal style over SOAP 1.1 and HTTP.
+  Parts: types (XSD schema) → message → portType (operation) → binding (transport) → service (endpoint).
+-->
+<definitions name="AcademicService"
+             targetNamespace="urn:uce:academic"
+             xmlns="http://schemas.xmlsoap.org/wsdl/"
+             xmlns:tns="urn:uce:academic"
+             xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+             xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+
+  <!-- 1. TYPES: structure of exchanged data -->
+  <types>
+    <xsd:schema targetNamespace="urn:uce:academic" elementFormDefault="qualified">
+      <xsd:complexType name="Grade">
+        <xsd:sequence>
+          <xsd:element name="courseCode" type="xsd:string"/>
+          <xsd:element name="courseName" type="xsd:string"/>
+          <xsd:element name="period" type="xsd:string"/>
+          <xsd:element name="type" type="xsd:string"/>
+          <xsd:element name="value" type="xsd:decimal"/>
+        </xsd:sequence>
+      </xsd:complexType>
+
+      <xsd:element name="GetGradesRequest">
+        <xsd:complexType>
+          <xsd:sequence>
+            <xsd:element name="studentEmail" type="xsd:string"/>
+            <xsd:element name="period" type="xsd:string" minOccurs="0"/>
+          </xsd:sequence>
+        </xsd:complexType>
+      </xsd:element>
+
+      <xsd:element name="GetGradesResponse">
+        <xsd:complexType>
+          <xsd:sequence>
+            <xsd:element name="studentName" type="xsd:string"/>
+            <xsd:element name="average" type="xsd:decimal"/>
+            <xsd:element name="grade" type="tns:Grade" minOccurs="0" maxOccurs="unbounded"/>
+          </xsd:sequence>
+        </xsd:complexType>
+      </xsd:element>
+    </xsd:schema>
+  </types>
+
+  <!-- 2. MESSAGES: input and output messages -->
+  <message name="GetGradesInput">
+    <part name="parameters" element="tns:GetGradesRequest"/>
+  </message>
+  <message name="GetGradesOutput">
+    <part name="parameters" element="tns:GetGradesResponse"/>
+  </message>
+
+  <!-- 3. PORT TYPE: available operations (the interface) -->
+  <portType name="AcademicPortType">
+    <operation name="GetGrades">
+      <documentation>Returns grades and the average for a student.</documentation>
+      <input message="tns:GetGradesInput"/>
+      <output message="tns:GetGradesOutput"/>
+    </operation>
+  </portType>
+
+  <!-- 4. BINDING: protocol (SOAP over HTTP) and style (document/literal) -->
+  <binding name="AcademicBinding" type="tns:AcademicPortType">
+    <soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
+    <operation name="GetGrades">
+      <soap:operation soapAction="urn:uce:academic#GetGrades"/>
+      <input><soap:body use="literal"/></input>
+      <output><soap:body use="literal"/></output>
+    </operation>
+  </binding>
+
+  <!-- 5. SERVICE: published service address (endpoint) -->
+  <service name="AcademicService">
+    <port name="AcademicPort" binding="tns:AcademicBinding">
+      <soap:address location="http://localhost:8001/soap/academic"/>
+    </port>
+  </service>
+</definitions>

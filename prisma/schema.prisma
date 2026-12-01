@@ -1,0 +1,170 @@
+// Academic Management database schema. Original model: Sarith Chamorro.
+// Prisma parameterizes database queries. Grade audits remain append-only.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  TEACHER
+  STUDENT
+}
+
+enum GradeType {
+  MIDTERM1
+  MIDTERM2
+  FINAL
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+}
+
+enum DeliveryStatus {
+  PENDING
+  DELIVERED
+  FAILED
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(STUDENT)
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  taughtCourses  Course[]       @relation("TeacherCourses")
+  enrollments    Enrollment[]
+  recordedGrades Grade[]        @relation("RecordedGrades")
+  notifications  Notification[]
+  audits         GradeAudit[]
+
+  @@index([role])
+  @@index([name])
+}
+
+model DegreeProgram {
+  id                String   @id @default(cuid())
+  slug              String   @unique
+  name              String
+  description       String
+  durationSemesters Int
+  modality          String
+  courses           Course[]
+}
+
+model Course {
+  id              String   @id @default(cuid())
+  code            String   @unique
+  name            String
+  credits         Int
+  semester        Int
+  teacherId       String
+  degreeProgramId String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  teacher       User           @relation("TeacherCourses", fields: [teacherId], references: [id], onDelete: Restrict)
+  degreeProgram DegreeProgram? @relation(fields: [degreeProgramId], references: [id], onDelete: SetNull)
+  enrollments   Enrollment[]
+
+  @@index([teacherId])
+  @@index([name])
+}
+
+model Enrollment {
+  id        String   @id @default(cuid())
+  studentId String
+  courseId  String
+  period    String
+  createdAt DateTime @default(now())
+
+  student           User         @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  course            Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  grades            Grade[]
+  attendanceRecords Attendance[]
+
+  @@unique([studentId, courseId, period])
+  @@index([courseId, period])
+}
+
+model Grade {
+  id           String    @id @default(cuid())
+  enrollmentId String
+  type         GradeType
+  value        Decimal   @db.Decimal(4, 2)
+  recordedById String
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  enrollment Enrollment   @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  recordedBy User         @relation("RecordedGrades", fields: [recordedById], references: [id], onDelete: Restrict)
+  audits     GradeAudit[]
+
+  @@unique([enrollmentId, type])
+}
+
+model Attendance {
+  id           String           @id @default(cuid())
+  enrollmentId String
+  date         DateTime         @db.Date
+  state        AttendanceStatus
+
+  enrollment Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+
+  @@unique([enrollmentId, date])
+}
+
+model Notification {
+  id             String         @id @default(cuid())
+  userId         String
+  title          String
+  message        String
+  read           Boolean        @default(false)
+  deliveryStatus DeliveryStatus @default(PENDING)
+  createdAt      DateTime       @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, read])
+}
+
+model Announcement {
+  id          String   @id @default(cuid())
+  title       String
+  content     String
+  publishedAt DateTime @default(now())
+
+  @@index([publishedAt])
+}
+
+model GradeAudit {
+  id            String   @id @default(cuid())
+  gradeId       String?
+  userId        String
+  previousValue Decimal? @db.Decimal(4, 2)
+  newValue      Decimal? @db.Decimal(4, 2)
+  action        String
+  date          DateTime @default(now())
+
+  grade Grade? @relation(fields: [gradeId], references: [id], onDelete: SetNull)
+  user  User   @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([gradeId])
+}
+
+model WebhookEvent {
+  id         String   @id
+  type       String
+  receivedAt DateTime @default(now())
+}
