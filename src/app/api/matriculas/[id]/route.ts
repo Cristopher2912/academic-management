@@ -1,5 +1,5 @@
 /**
- * DELETE /api/matriculas/:id   anular matrícula (solo ADMIN). Borra en cascada sus notas y asistencia.
+ * DELETE /api/matriculas/:id   cancel an enrollment (ADMIN only). Cascades to its grades and attendance.
  */
 import { db } from "@/lib/db";
 import { conManejoDeErrores } from "@/lib/errors";

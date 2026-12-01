@@ -1,14 +1,14 @@
-// Validación de notas: valor entre 0 y 10 con máximo dos decimales.
+// Grade validation: value between 0 and 10 with at most two decimals.
 import { z } from "zod";
 import { idSchema, listadoSchema, periodoSchema } from "./comunes";
 
 export const tipoNotaSchema = z.enum(["PARCIAL1", "PARCIAL2", "FINAL"]);
 
 export const valorNotaSchema = z.coerce
-  .number({ message: "Ingresa un número" })
-  .min(0, "La nota mínima es 0")
-  .max(10, "La nota máxima es 10")
-  .refine((v) => Math.round(v * 100) === v * 100, "Máximo dos decimales");
+  .number({ message: "Enter a number" })
+  .min(0, "The minimum grade is 0")
+  .max(10, "The maximum grade is 10")
+  .refine((v) => Math.round(v * 100) === v * 100, "At most two decimals");
 
 export const notaRegistrarSchema = z.object({
   matriculaId: idSchema,

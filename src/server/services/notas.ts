@@ -1,6 +1,6 @@
 /**
- * Lógica de negocio de notas – Responsable: Sarith Chamorro
- * La usan la API REST, GraphQL y SOAP: así las reglas son las mismas en los tres.
+ * Grade business logic – Owner: Sarith Chamorro
+ * Used by the REST API, GraphQL and SOAP, so the rules are the same in all three.
  */
 import type { Prisma, TipoNota } from "@prisma/client";
 import { db } from "@/lib/db";
@@ -8,7 +8,7 @@ import { errores } from "@/lib/errors";
 import { notificarUsuario } from "@/server/notificar";
 import { requireDocenteDeMateria, type UsuarioSesion } from "@/server/authz";
 
-const NOMBRE_TIPO: Record<TipoNota, string> = { PARCIAL1: "Parcial 1", PARCIAL2: "Parcial 2", FINAL: "Final" };
+const NOMBRE_TIPO: Record<TipoNota, string> = { PARCIAL1: "Partial 1", PARCIAL2: "Partial 2", FINAL: "Final" };
 
 export const incluirNota = {
   matricula: {
@@ -22,7 +22,7 @@ export const incluirNota = {
 
 type NotaConRelaciones = Prisma.NotaGetPayload<{ include: typeof incluirNota }>;
 
-/** Prisma devuelve Decimal; para JSON se convierte a número. */
+/** Prisma returns Decimal; it is converted to a number for JSON. */
 export function notaAJson(n: NotaConRelaciones) {
   return {
     id: n.id,
@@ -35,7 +35,7 @@ export function notaAJson(n: NotaConRelaciones) {
   };
 }
 
-/** Filtro según el rol: el estudiante solo ve sus notas y el docente solo las de sus materias (A01). */
+/** Role-based filter: students only see their grades and teachers only those of their courses (A01). */
 export function filtroNotasPorRol(usuario: UsuarioSesion): Prisma.NotaWhereInput {
   if (usuario.rol === "ESTUDIANTE") return { matricula: { estudianteId: usuario.id } };
   if (usuario.rol === "DOCENTE") return { matricula: { materia: { docenteId: usuario.id } } };
@@ -43,15 +43,15 @@ export function filtroNotasPorRol(usuario: UsuarioSesion): Prisma.NotaWhereInput
 }
 
 /**
- * Registra o actualiza una nota (upsert por matrícula + tipo).
- * Solo el docente de la materia. Guarda auditoría y notifica al estudiante.
+ * Records or updates a grade (upsert by enrollment + type).
+ * Only the course teacher. Saves an audit record and notifies the student.
  */
 export async function registrarNota(datos: { matriculaId: string; tipo: TipoNota; valor: number }) {
   const matricula = await db.matricula.findUnique({
     where: { id: datos.matriculaId },
     select: { id: true, estudianteId: true, materiaId: true, materia: { select: { nombre: true } } },
   });
-  if (!matricula) throw errores.prohibido(); // no se revela si la matrícula existe
+  if (!matricula) throw errores.prohibido(); // does not reveal whether the enrollment exists
   const docente = await requireDocenteDeMateria(matricula.materiaId);
 
   const anterior = await db.nota.findUnique({
@@ -59,7 +59,7 @@ export async function registrarNota(datos: { matriculaId: string; tipo: TipoNota
     select: { valor: true },
   });
 
-  // Transacción: la nota y su auditoría se guardan juntas o no se guarda ninguna.
+  // Transaction: the grade and its audit record are saved together or not at all.
   const nota = await db.$transaction(async (tx) => {
     const guardada = await tx.nota.upsert({
       where: { matriculaId_tipo: { matriculaId: datos.matriculaId, tipo: datos.tipo } },
@@ -81,14 +81,14 @@ export async function registrarNota(datos: { matriculaId: string; tipo: TipoNota
 
   await notificarUsuario(
     matricula.estudianteId,
-    "Nota publicada",
-    `Se publicó tu nota de ${NOMBRE_TIPO[datos.tipo]} en ${matricula.materia.nombre}: ${datos.valor.toFixed(2)}.`,
+    "Grade published",
+    `Your ${NOMBRE_TIPO[datos.tipo]} grade in ${matricula.materia.nombre} was published: ${datos.valor.toFixed(2)}.`,
   );
 
   return notaAJson(nota);
 }
 
-/** Busca una nota y verifica que el docente de la sesión pueda modificarla. */
+/** Finds a grade and checks that the logged-in teacher can modify it. */
 export async function obtenerNotaEditable(id: string) {
   const nota = await db.nota.findUnique({ where: { id }, include: { matricula: { select: { materiaId: true } } } });
   if (!nota) throw errores.noEncontrado("Nota");

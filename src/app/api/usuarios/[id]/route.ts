@@ -1,7 +1,7 @@
 /**
- * GET    /api/usuarios/:id   ver usuario (ADMIN o el propio usuario)
- * PATCH  /api/usuarios/:id   editar (solo ADMIN)
- * DELETE /api/usuarios/:id   eliminar (solo ADMIN, no a sí mismo)
+ * GET    /api/usuarios/:id   get user (ADMIN or the user themselves)
+ * PATCH  /api/usuarios/:id   update (ADMIN only)
+ * DELETE /api/usuarios/:id   delete (ADMIN only, not themselves)
  */
 import bcrypt from "bcryptjs";
 import { db } from "@/lib/db";
@@ -41,7 +41,7 @@ export const DELETE = conManejoDeErrores(async (req: Request, { params }: Ctx) =
   verificarOrigen(req);
   const admin = await requireRole("ADMIN");
   const id = idSchema.parse((await params).id);
-  if (id === admin.id) throw new HttpError(400, "No puedes eliminar tu propia cuenta.");
+  if (id === admin.id) throw new HttpError(400, "You cannot delete your own account.");
   await db.user.delete({ where: { id } });
   return new Response(null, { status: 204 });
 });

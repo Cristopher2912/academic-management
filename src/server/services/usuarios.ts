@@ -1,4 +1,4 @@
-// Selección pública de usuario: passwordHash NUNCA sale de la base de datos (MON-05).
+// Public user selection: passwordHash NEVER leaves the database (MON-05).
 import type { Prisma } from "@prisma/client";
 
 export const seleccionUsuario = {

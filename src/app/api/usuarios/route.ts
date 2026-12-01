@@ -1,7 +1,7 @@
 /**
- * API REST de usuarios – Responsable: Sarith Chamorro
- * GET  /api/usuarios?q=&rol=&page=&pageSize=   listado paginado (solo ADMIN)
- * POST /api/usuarios                           crear usuario (solo ADMIN)
+ * Users REST API – Owner: Sarith Chamorro
+ * GET  /api/usuarios?q=&rol=&page=&pageSize=   paginated list (ADMIN only)
+ * POST /api/usuarios                           create user (ADMIN only)
  */
 import bcrypt from "bcryptjs";
 import type { Prisma } from "@prisma/client";

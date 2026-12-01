@@ -1,6 +1,6 @@
 /**
- * GET /api/public/materias  – API PÚBLICA de solo lectura para el módulo Jamstack.
- * No requiere sesión, no usa cookies y no devuelve datos personales (solo catálogo).
+ * GET /api/public/materias  – PUBLIC read-only API for the Jamstack module.
+ * No session, no cookies and no personal data (catalog only).
  */
 import { db } from "@/lib/db";
 import { conManejoDeErrores } from "@/lib/errors";

@@ -1,7 +1,7 @@
 /**
- * GET    /api/notas/:id   ver nota (estudiante dueño, su docente o admin)
- * PATCH  /api/notas/:id   cambiar valor (solo el docente de la materia; queda en auditoría)
- * DELETE /api/notas/:id   eliminar (solo el docente de la materia; la auditoría se conserva)
+ * GET    /api/notas/:id   get grade (the owning student, their teacher or admin)
+ * PATCH  /api/notas/:id   change the value (only the course teacher; it is audited)
+ * DELETE /api/notas/:id   delete (only the course teacher; the audit log is kept)
  */
 import { db } from "@/lib/db";
 import { conManejoDeErrores, errores } from "@/lib/errors";
@@ -27,7 +27,7 @@ export const PATCH = conManejoDeErrores(async (req: Request, { params }: Ctx) =>
   const id = idSchema.parse((await params).id);
   const { valor } = notaActualizarSchema.parse(await leerJson(req));
   const { nota } = await obtenerNotaEditable(id);
-  // Reutiliza registrarNota: misma validación, auditoría y notificación.
+  // Reuses registrarNota: same validation, audit log and notification.
   const actualizada = await registrarNota({ matriculaId: nota.matriculaId, tipo: nota.tipo, valor });
   return json(req, actualizada);
 });

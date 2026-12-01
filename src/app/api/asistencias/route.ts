@@ -1,7 +1,7 @@
 /**
- * API REST de asistencia – Responsable: Sarith Chamorro
- * GET  /api/asistencias?materiaId=&fecha=   lista de la clase (docente de la materia o admin)
- * POST /api/asistencias                     guardar la toma de asistencia de una fecha (docente)
+ * Attendance REST API – Owner: Sarith Chamorro
+ * GET  /api/asistencias?materiaId=&fecha=   class list (the course teacher or admin)
+ * POST /api/asistencias                     save the attendance for a date (teacher)
  */
 import { db } from "@/lib/db";
 import { conManejoDeErrores, errores, HttpError } from "@/lib/errors";
@@ -39,10 +39,10 @@ export const POST = conManejoDeErrores(async (req: Request) => {
   const { materiaId, fecha, registros } = asistenciaRegistrarSchema.parse(await leerJson(req));
   await requireDocenteDeMateria(materiaId);
 
-  // Todas las matrículas enviadas deben pertenecer a esa materia (evita modificar otras clases).
+  // Every enrollment sent must belong to that course (prevents changing other classes).
   const ids = registros.map((r) => r.matriculaId);
   const validas = await db.matricula.count({ where: { id: { in: ids }, materiaId } });
-  if (validas !== new Set(ids).size) throw new HttpError(400, "Hay estudiantes que no pertenecen a la materia.");
+  if (validas !== new Set(ids).size) throw new HttpError(400, "Some students do not belong to this course.");
 
   const dia = new Date(`${fecha}T00:00:00.000Z`);
   await db.$transaction(

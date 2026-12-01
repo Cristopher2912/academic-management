@@ -1,4 +1,4 @@
-// Validación de matrículas.
+// Enrollment validation.
 import { z } from "zod";
 import { idSchema, listadoSchema, periodoSchema } from "./comunes";
 

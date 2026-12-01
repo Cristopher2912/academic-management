@@ -1,7 +1,7 @@
 /**
- * API REST de matrículas – Responsable: Sarith Chamorro
- * GET  /api/matriculas?materiaId=&estudianteId=&periodo=&q=&page=  listado filtrado por rol
- * POST /api/matriculas                                             matricular (solo ADMIN)
+ * Enrollments REST API – Owner: Sarith Chamorro
+ * GET  /api/matriculas?materiaId=&estudianteId=&periodo=&q=&page=  list filtered by role
+ * POST /api/matriculas                                             enroll (ADMIN only)
  */
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
@@ -25,7 +25,7 @@ export const GET = conManejoDeErrores(async (req: Request) => {
     ...(materiaId && { materiaId }),
     ...(estudianteId && { estudianteId }),
     ...(periodo && { periodo }),
-    // Restricción por rol (A01): se aplica SIEMPRE, aunque el cliente envíe otros filtros.
+    // Role restriction (A01): ALWAYS applied, even if the client sends other filters.
     ...(usuario.rol === "ESTUDIANTE" && { estudianteId: usuario.id }),
     ...(usuario.rol === "DOCENTE" && { materia: { docenteId: usuario.id } }),
     ...(q && { estudiante: { nombre: { contains: q, mode: "insensitive" } } }),
@@ -48,8 +48,8 @@ export const POST = conManejoDeErrores(async (req: Request) => {
   await requireRole("ADMIN");
   const datos = matriculaCrearSchema.parse(await leerJson(req));
   const estudiante = await db.user.findUnique({ where: { id: datos.estudianteId }, select: { rol: true } });
-  if (estudiante?.rol !== "ESTUDIANTE") throw new HttpError(400, "Solo se pueden matricular estudiantes.");
-  // Si ya existe la misma matrícula, Prisma lanza P2002 → 409 Conflict.
+  if (estudiante?.rol !== "ESTUDIANTE") throw new HttpError(400, "Only students can be enrolled.");
+  // If the same enrollment already exists, Prisma throws P2002 → 409 Conflict.
   const matricula = await db.matricula.create({ data: datos, include: incluir });
   return json(req, matricula, 201);
 });

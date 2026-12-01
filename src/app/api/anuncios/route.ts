@@ -1,7 +1,7 @@
 /**
- * API REST de anuncios – Responsable: Sarith Chamorro
- * GET  /api/anuncios   lista pública
- * POST /api/anuncios   publicar (solo ADMIN). Regenera la página ISR /anuncios al instante.
+ * Announcements REST API – Owner: Sarith Chamorro
+ * GET  /api/anuncios   public list
+ * POST /api/anuncios   publish (ADMIN only). Regenerates the ISR page /anuncios instantly.
  */
 import { revalidatePath, revalidateTag } from "next/cache";
 import { db } from "@/lib/db";
@@ -13,7 +13,7 @@ import { json, leerJson, opciones } from "@/server/http";
 
 export const GET = conManejoDeErrores(async () => {
   const datos = await db.anuncio.findMany({ orderBy: { publicadoEn: "desc" }, take: 20 });
-  // Datos públicos: se pueden cachear 60 s.
+  // Public data: can be cached for 60 s.
   return Response.json({ datos }, { headers: { "Cache-Control": "public, max-age=60" } });
 });
 
@@ -23,7 +23,7 @@ export const POST = conManejoDeErrores(async (req: Request) => {
   const datos = anuncioCrearSchema.parse(await leerJson(req));
   const anuncio = await db.anuncio.create({ data: datos });
 
-  // ISR bajo demanda: invalida la página /anuncios para que la próxima visita la regenere.
+  // On-demand ISR: invalidates the /anuncios page so the next visit regenerates it.
   revalidateTag("anuncios", "max");
   revalidatePath("/anuncios");
   return json(req, anuncio, 201);

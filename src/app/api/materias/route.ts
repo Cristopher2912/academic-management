@@ -1,8 +1,8 @@
 /**
- * API REST de materias – Responsable: Sarith Chamorro
- * GET  /api/materias?q=&docenteId=&page=&pageSize=  listado (cualquier usuario con sesión;
- *                                                   el docente ve solo las suyas)
- * POST /api/materias                                crear (solo ADMIN)
+ * Courses REST API – Owner: Sarith Chamorro
+ * GET  /api/materias?q=&docenteId=&page=&pageSize=  list (any logged-in user;
+ *                                                   teachers only see their own)
+ * POST /api/materias                                create (ADMIN only)
  */
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";

@@ -1,7 +1,7 @@
 /**
- * GET    /api/materias/:id   detalle (ADMIN, su docente o un estudiante matriculado)
- * PATCH  /api/materias/:id   editar (solo ADMIN)
- * DELETE /api/materias/:id   eliminar (solo ADMIN)
+ * GET    /api/materias/:id   details (ADMIN, its teacher or an enrolled student)
+ * PATCH  /api/materias/:id   update (ADMIN only)
+ * DELETE /api/materias/:id   delete (ADMIN only)
  */
 import { db } from "@/lib/db";
 import { conManejoDeErrores, errores } from "@/lib/errors";
