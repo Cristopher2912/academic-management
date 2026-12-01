@@ -1,0 +1,735 @@
+openapi: 3.1.0
+info:
+  title: Academic Management REST API
+  version: 1.0.0
+  description: >-
+    REST API contract. Authentication uses an HttpOnly Auth.js session cookie.
+    Owner: Sarith Chamorro.
+     Private mutation routes also require an allowed Origin header. Production HTTPS uses the secure-prefixed Auth.js cookie name.
+servers:
+  - url: http://localhost:3000/api
+security:
+  - session: []
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: authjs.session-token
+  parameters:
+    q:
+      name: q
+      in: query
+      schema:
+        type: string
+        maxLength: 80
+      description: Text search
+    page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    pageSize:
+      name: pageSize
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 10
+    id:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+  responses:
+    Error400:
+      description: Invalid data
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Error401:
+      description: No session
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Error403:
+      description: Forbidden
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Error404:
+      description: Not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Error409:
+      description: Duplicate record
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+          example: You do not have permission to perform this action.
+        fields:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+    Meta:
+      type: object
+      properties:
+        total:
+          type: integer
+        page:
+          type: integer
+        pageSize:
+          type: integer
+        totalPages:
+          type: integer
+    Role:
+      type: string
+      enum:
+        - ADMIN
+        - TEACHER
+        - STUDENT
+    UserRecord:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          $ref: "#/components/schemas/Role"
+        active:
+          type: boolean
+    UserCreate:
+      type: object
+      required:
+        - name
+        - email
+        - password
+        - role
+      properties:
+        name:
+          &a1
+          type: string
+          minLength: 3
+        email:
+          &a2
+          type: string
+          format: email
+        password:
+          &a3
+          type: string
+          minLength: 8
+          description: Letters and numbers
+        role:
+          &a4
+          $ref: "#/components/schemas/Role"
+    Course:
+      type: object
+      properties:
+        id:
+          type: string
+        code:
+          type: string
+          example: PW-701
+        name:
+          type: string
+        credits:
+          type: integer
+        semester:
+          type: integer
+        teacher:
+          type: object
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+    CourseCreate:
+      type: object
+      required:
+        - code
+        - name
+        - credits
+        - semester
+        - teacherId
+      properties:
+        &a5
+        code:
+          type: string
+          pattern: ^[A-Z]{2,4}-\d{3}$
+        name:
+          type: string
+        credits:
+          type: integer
+          minimum: 1
+          maximum: 10
+        semester:
+          type: integer
+          minimum: 1
+          maximum: 10
+        teacherId:
+          type: string
+        degreeProgramId:
+          type: string
+    EnrollmentCreate:
+      type: object
+      required:
+        - studentId
+        - courseId
+        - period
+      properties:
+        studentId:
+          type: string
+        courseId:
+          type: string
+        period:
+          type: string
+          example: 2026-2
+    GradeType:
+      type: string
+      enum:
+        - MIDTERM1
+        - MIDTERM2
+        - FINAL
+    Grade:
+      type: object
+      properties:
+        id:
+          type: string
+        type:
+          $ref: "#/components/schemas/GradeType"
+        value:
+          type: number
+          minimum: 0
+          maximum: 10
+        period:
+          type: string
+        student:
+          type: object
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+        course:
+          type: object
+          properties:
+            id:
+              type: string
+            code:
+              type: string
+            name:
+              type: string
+        updatedAt:
+          type: string
+          format: date-time
+    GradeCreate:
+      type: object
+      required:
+        - enrollmentId
+        - type
+        - value
+      properties:
+        enrollmentId:
+          type: string
+        type:
+          $ref: "#/components/schemas/GradeType"
+        value:
+          &a6
+          type: number
+          minimum: 0
+          maximum: 10
+          multipleOf: 0.01
+    AttendanceCreate:
+      type: object
+      required:
+        - courseId
+        - date
+        - entries
+      properties:
+        courseId:
+          type: string
+        date:
+          type: string
+          format: date
+        entries:
+          type: array
+          items:
+            type: object
+            required:
+              - enrollmentId
+              - state
+            properties:
+              enrollmentId:
+                type: string
+              state:
+                type: string
+                enum:
+                  - PRESENT
+                  - ABSENT
+                  - LATE
+    AnnouncementCreate:
+      type: object
+      required:
+        - title
+        - content
+      properties:
+        title:
+          type: string
+          minLength: 5
+        content:
+          type: string
+          minLength: 10
+    UserUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        name: *a1
+        email: *a2
+        password: *a3
+        role: *a4
+        active:
+          type: boolean
+paths:
+  /users:
+    get:
+      summary: List users (ADMIN)
+      parameters:
+        - $ref: "#/components/parameters/q"
+        - $ref: "#/components/parameters/page"
+        - $ref: "#/components/parameters/pageSize"
+        - name: role
+          in: query
+          schema:
+            $ref: "#/components/schemas/Role"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/UserRecord"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "403":
+          $ref: "#/components/responses/Error403"
+    post:
+      summary: Create user (ADMIN)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserCreate"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserRecord"
+        "400":
+          $ref: "#/components/responses/Error400"
+        "409":
+          $ref: "#/components/responses/Error409"
+  "/users/{id}":
+    parameters:
+      - $ref: "#/components/parameters/id"
+    get:
+      summary: Get user (ADMIN or own account)
+      responses:
+        "200":
+          description: OK
+        "403":
+          $ref: "#/components/responses/Error403"
+        "404":
+          $ref: "#/components/responses/Error404"
+    patch:
+      summary: Update user (ADMIN)
+      responses:
+        "200":
+          description: OK
+        "400":
+          $ref: "#/components/responses/Error400"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserUpdate"
+    delete:
+      summary: Delete user (ADMIN)
+      responses:
+        "204":
+          description: Deleted
+  /courses:
+    get:
+      summary: List courses (role-filtered)
+      parameters:
+        - $ref: "#/components/parameters/q"
+        - $ref: "#/components/parameters/page"
+        - $ref: "#/components/parameters/pageSize"
+        - name: teacherId
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Course"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+    post:
+      summary: Create course (ADMIN)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CourseCreate"
+      responses:
+        "201":
+          description: Created
+        "400":
+          $ref: "#/components/responses/Error400"
+        "409":
+          $ref: "#/components/responses/Error409"
+  "/courses/{id}":
+    parameters:
+      - $ref: "#/components/parameters/id"
+    get:
+      summary: Get course
+      responses:
+        "200":
+          description: OK
+        "403":
+          $ref: "#/components/responses/Error403"
+    patch:
+      summary: Update course (ADMIN)
+      responses:
+        "200":
+          description: OK
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties: *a5
+    delete:
+      summary: Delete course (ADMIN)
+      responses:
+        "204":
+          description: Deleted
+        "409":
+          $ref: "#/components/responses/Error409"
+  /enrollments:
+    get:
+      summary: List enrollments (role-filtered)
+      parameters:
+        - $ref: "#/components/parameters/q"
+        - $ref: "#/components/parameters/page"
+        - name: courseId
+          in: query
+          schema:
+            type: string
+        - name: period
+          in: query
+          schema:
+            type: string
+        - $ref: "#/components/parameters/pageSize"
+        - name: studentId
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+    post:
+      summary: Enroll student (ADMIN)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EnrollmentCreate"
+      responses:
+        "201":
+          description: Created
+        "409":
+          $ref: "#/components/responses/Error409"
+  "/enrollments/{id}":
+    parameters:
+      - $ref: "#/components/parameters/id"
+    delete:
+      summary: Cancel enrollment (ADMIN)
+      responses:
+        "204":
+          description: Deleted
+  /grades:
+    get:
+      summary: List grades (own for students, own courses for teachers, all for admins)
+      parameters:
+        - $ref: "#/components/parameters/q"
+        - $ref: "#/components/parameters/page"
+        - name: studentId
+          in: query
+          schema:
+            type: string
+        - name: courseId
+          in: query
+          schema:
+            type: string
+        - name: type
+          in: query
+          schema:
+            $ref: "#/components/schemas/GradeType"
+        - $ref: "#/components/parameters/pageSize"
+        - name: period
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Grade"
+                  meta:
+                    $ref: "#/components/schemas/Meta"
+        "403":
+          $ref: "#/components/responses/Error403"
+    post:
+      summary: Record or update grade (course TEACHER). Sends a WebSocket notification.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GradeCreate"
+      responses:
+        "201":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Grade"
+        "400":
+          $ref: "#/components/responses/Error400"
+        "403":
+          $ref: "#/components/responses/Error403"
+  "/grades/{id}":
+    parameters:
+      - $ref: "#/components/parameters/id"
+    get:
+      summary: Get grade
+      responses:
+        "200":
+          description: OK
+        "403":
+          $ref: "#/components/responses/Error403"
+    patch:
+      summary: Update value (course TEACHER)
+      responses:
+        "200":
+          description: OK
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - value
+              properties:
+                value: *a6
+    delete:
+      summary: Delete grade (course TEACHER)
+      responses:
+        "204":
+          description: Deleted
+  /attendance:
+    get:
+      summary: Class roster (course TEACHER or ADMIN)
+      parameters:
+        - name: courseId
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: date
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: OK
+    post:
+      summary: Save attendance for a date (course TEACHER)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AttendanceCreate"
+      responses:
+        "201":
+          description: Saved
+        "400":
+          $ref: "#/components/responses/Error400"
+  /announcements:
+    get:
+      summary: List announcements (public)
+      security: []
+      responses:
+        "200":
+          description: OK
+    post:
+      summary: Publish announcement (ADMIN). Invalidates the ISR announcements page.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnnouncementCreate"
+      responses:
+        "201":
+          description: Published
+  /notifications:
+    get:
+      summary: Current user notifications
+      responses:
+        "200":
+          description: OK
+    patch:
+      summary: Mark own notifications as read
+      responses:
+        "200":
+          description: OK
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  required:
+                    - all
+                  properties:
+                    all:
+                      const: true
+                - type: object
+                  required:
+                    - ids
+                  properties:
+                    ids:
+                      type: array
+                      minItems: 1
+                      maxItems: 100
+                      items:
+                        type: string
+  /notifications/token:
+    get:
+      summary: Five-minute WebSocket handshake token
+      responses:
+        "200":
+          description: OK
+  /public/courses:
+    get:
+      summary: Public Jamstack catalog (no session)
+      security: []
+      responses:
+        "200":
+          description: OK
+  /webhooks/email:
+    post:
+      summary: Email/SMS provider webhook receiver (HMAC signature)
+      security: []
+      parameters:
+        - name: x-signature
+          in: header
+          required: true
+          schema:
+            type: string
+        - name: x-timestamp
+          in: header
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Received or duplicate
+        "401":
+          description: Invalid signature or expired event
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - id
+                - type
+                - data
+              properties:
+                id:
+                  type: string
+                type:
+                  type: string
+                  enum:
+                    - message.delivered
+                    - message.failed
+                data:
+                  type: object
+                  required:
+                    - notificationId
+                  properties:
+                    notificationId:
+                      type: string
