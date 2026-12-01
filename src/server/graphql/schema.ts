@@ -1,7 +1,7 @@
 /**
- * Esquema GraphQL – Responsable: Sarith Chamorro
- * Una Query (leer) y una Mutation (escribir), como pide la tarea.
- * Los resolvers reutilizan la misma autorización y lógica que la API REST.
+ * GraphQL schema – Owner: Sarith Chamorro
+ * One Query (read) and one Mutation (write), as the assignment requires.
+ * The resolvers reuse the same authorization and logic as the REST API.
  */
 import { createSchema } from "graphql-yoga";
 import { GraphQLError } from "graphql";
@@ -43,29 +43,29 @@ const typeDefs = /* GraphQL */ `
   }
 
   type Query {
-    "Notas de un estudiante (el propio estudiante, su docente o un administrador)."
+    "A student's grades (the student themselves, their teacher or an administrator)."
     notasPorEstudiante(estudianteId: ID!, periodo: String): [Nota!]!
   }
 
   type Mutation {
-    "Registra o actualiza una nota. Solo el docente de la materia."
+    "Records or updates a grade. Only the course teacher."
     registrarNota(matriculaId: ID!, tipo: TipoNota!, valor: Float!): Nota!
   }
 `;
 
-/** Convierte nuestros errores en errores GraphQL con código, sin detalles internos. */
+/** Converts our errors into GraphQL errors with a code, without internal details. */
 function aErrorGraphQL(error: unknown): never {
   if (error instanceof HttpError) {
     throw new GraphQLError(error.mensajePublico, { extensions: { code: String(error.status) } });
   }
   if (error instanceof Error && error.name === "ZodError") {
-    throw new GraphQLError("Datos inválidos.", { extensions: { code: "400" } });
+    throw new GraphQLError("Invalid data.", { extensions: { code: "400" } });
   }
-  throw error; // Yoga oculta el detalle de errores inesperados ("Unexpected error.")
+  throw error; // Yoga hides the details of unexpected errors ("Unexpected error.")
 }
 
 function exigirSesion(ctx: Contexto): UsuarioSesion {
-  if (!ctx.usuario) throw new GraphQLError("Debes iniciar sesión.", { extensions: { code: "401" } });
+  if (!ctx.usuario) throw new GraphQLError("You must log in.", { extensions: { code: "401" } });
   return ctx.usuario;
 }
 
@@ -78,14 +78,14 @@ export const schema = createSchema<Contexto>({
           const usuario = exigirSesion(ctx);
           const estudianteId = idSchema.parse(args.estudianteId);
           if (!(await puedeVerEstudiante(usuario, estudianteId))) {
-            throw new GraphQLError("No tienes permiso para realizar esta acción.", { extensions: { code: "403" } });
+            throw new GraphQLError("You are not allowed to perform this action.", { extensions: { code: "403" } });
           }
           const notas = await db.nota.findMany({
             where: {
               matricula: {
                 estudianteId,
                 ...(args.periodo && { periodo: args.periodo }),
-                // El docente solo ve las notas de SUS materias.
+                // Teachers only see the grades of THEIR courses.
                 ...(usuario.rol === "DOCENTE" && { materia: { docenteId: usuario.id } }),
               },
             },

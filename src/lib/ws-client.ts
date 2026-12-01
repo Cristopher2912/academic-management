@@ -1,14 +1,14 @@
 /**
- * Cliente WebSocket para el navegador – Responsable: Sarith Chamorro
+ * Browser WebSocket client – Owner: Sarith Chamorro
  *
- * Uso (en un Client Component):
+ * Usage (in a Client Component):
  *   useEffect(() => conectarNotificaciones((n) => toast(n.titulo), setEstado), []);
  *
- * - Pide un token a /api/notificaciones/token y abre la conexión.
- * - Si se corta, reconecta con espera exponencial: 1 s, 2 s, 4 s ... máximo 30 s.
- * - Tras 5 fallos seguidos informa estado "sin-conexion": el componente puede
- *   pasar a consultar /api/notificaciones cada 30 s (polling como respaldo).
- * - Devuelve una función para cerrar la conexión (limpieza del useEffect).
+ * - Requests a token from /api/notificaciones/token and opens the connection.
+ * - If the connection drops, it reconnects with exponential backoff: 1 s, 2 s, 4 s ... up to 30 s.
+ * - After 5 consecutive failures it reports the "sin-conexion" (offline) state: the component can
+ *   switch to polling /api/notificaciones every 30 s as a fallback.
+ * - Returns a function that closes the connection (useEffect cleanup).
  */
 import type { EventoNotificacion } from "@/server/notificar";
 
@@ -41,7 +41,7 @@ export function conectarNotificaciones(
           const mensaje = JSON.parse(String(e.data)) as { tipo: string; datos: EventoNotificacion };
           if (mensaje.tipo === "notificacion") alRecibir(mensaje.datos);
         } catch {
-          /* mensaje con formato inesperado: se ignora */
+          /* message with an unexpected format: ignored */
         }
       };
       ws.onclose = () => programarReconexion();

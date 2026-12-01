@@ -1,14 +1,14 @@
 /**
- * Receptor de webhook del proveedor de correo/SMS – Responsable: Sarith Chamorro
+ * Webhook receiver for the email/SMS provider – Owner: Sarith Chamorro
  * POST /api/webhooks/email
  *
- * El proveedor avisa si una notificación se entregó o falló. Pasos de seguridad:
- * 1. Se lee el cuerpo CRUDO (la firma se calcula sobre los bytes exactos).
- * 2. Se verifica la firma HMAC-SHA256 de `${timestamp}.${cuerpo}` con el secreto compartido,
- *    comparando con timingSafeEqual (evita ataques de tiempo).
- * 3. Se rechazan eventos con más de 5 minutos (evita reenvíos o "replay").
- * 4. Idempotencia: si el id del evento ya se procesó, se responde 200 sin repetir la acción.
- * 5. Se responde rápido con 2xx; si no, el proveedor reintenta.
+ * The provider reports whether a notification was delivered or failed. Security steps:
+ * 1. The RAW body is read (the signature is computed over the exact bytes).
+ * 2. The HMAC-SHA256 signature of `${timestamp}.${body}` is verified with the shared secret,
+ *    comparing with timingSafeEqual (prevents timing attacks).
+ * 3. Events older than 5 minutes are rejected (prevents replays).
+ * 4. Idempotency: if the event id was already processed, it answers 200 without repeating the action.
+ * 5. It answers quickly with 2xx; otherwise the provider retries.
  */
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
@@ -25,30 +25,30 @@ const eventoSchema = z.object({
 
 export async function POST(req: Request) {
   const secreto = process.env.WEBHOOK_SECRET;
-  if (!secreto) return Response.json({ error: "Webhook no configurado." }, { status: 503 });
+  if (!secreto) return Response.json({ error: "Webhook not configured." }, { status: 503 });
 
   const cuerpo = await req.text();
   const firma = req.headers.get("x-signature") ?? "";
   const timestamp = req.headers.get("x-timestamp") ?? "";
 
-  // Paso 2 y 3: firma y antigüedad.
+  // Steps 2 and 3: signature and age.
   const edad = Math.abs(Date.now() / 1000 - Number(timestamp));
   if (!timestamp || Number.isNaN(edad) || edad > TOLERANCIA_SEGUNDOS) {
-    return Response.json({ error: "Evento expirado o sin marca de tiempo." }, { status: 401 });
+    return Response.json({ error: "Event expired or missing its timestamp." }, { status: 401 });
   }
   if (!firmaValida(cuerpo, timestamp, firma, secreto)) {
-    return Response.json({ error: "Firma inválida." }, { status: 401 });
+    return Response.json({ error: "Invalid signature." }, { status: 401 });
   }
 
   let evento: z.infer<typeof eventoSchema>;
   try {
     evento = eventoSchema.parse(JSON.parse(cuerpo));
   } catch {
-    return Response.json({ error: "Evento con formato inválido." }, { status: 400 });
+    return Response.json({ error: "Event with an invalid format." }, { status: 400 });
   }
 
   try {
-    // Paso 4: registrar el id del evento y aplicar el cambio en una misma transacción.
+    // Step 4: store the event id and apply the change in a single transaction.
     await db.$transaction([
       db.webhookEvento.create({ data: { id: evento.id, tipo: evento.type } }),
       db.notificacion.updateMany({
@@ -58,10 +58,10 @@ export async function POST(req: Request) {
     ]);
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-      return Response.json({ recibido: true, duplicado: true }); // ya procesado: se ignora
+      return Response.json({ recibido: true, duplicado: true }); // already processed: ignored
     }
-    console.error("[webhook] error al procesar", error);
-    return Response.json({ error: "Error interno." }, { status: 500 }); // el proveedor reintentará
+    console.error("[webhook] processing error", error);
+    return Response.json({ error: "Internal error." }, { status: 500 }); // the provider will retry
   }
 
   return Response.json({ recibido: true });

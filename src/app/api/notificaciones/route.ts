@@ -1,6 +1,6 @@
 /**
- * GET   /api/notificaciones          últimas 20 del usuario + cantidad sin leer
- * PATCH /api/notificaciones          { ids: [...] } o { todas: true } (solo las propias)
+ * GET   /api/notificaciones          the user's latest 20 + unread count
+ * PATCH /api/notificaciones          { ids: [...] } or { todas: true } (own notifications only)
  */
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -28,7 +28,7 @@ export const PATCH = conManejoDeErrores(async (req: Request) => {
   verificarOrigen(req);
   const usuario = await requireUser();
   const seleccion = marcarSchema.parse(await leerJson(req));
-  // usuarioId en el filtro: no se pueden marcar notificaciones de otra persona.
+  // usuarioId in the filter: nobody can mark another person's notifications.
   const { count } = await db.notificacion.updateMany({
     where: {
       usuarioId: usuario.id,

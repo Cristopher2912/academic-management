@@ -1,7 +1,7 @@
 /**
  * GET /api/notificaciones/token
- * Entrega un token firmado de 5 minutos para abrir la conexión WebSocket.
- * La cookie de sesión no viaja al ws-server (otro puerto/dominio), por eso se usa este token.
+ * Returns a signed 5-minute token to open the WebSocket connection.
+ * The session cookie does not reach the ws-server (different port/domain), so this token is used instead.
  */
 import { SignJWT } from "jose";
 import { conManejoDeErrores } from "@/lib/errors";

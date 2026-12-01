@@ -1,14 +1,14 @@
 /**
- * Servidor WebSocket de notificaciones en tiempo real – Responsable: Sarith Chamorro
- * Uso: npm run ws:dev   (puerto WS_PORT, por defecto 8080)
+ * Real-time notification WebSocket server – Owner: Sarith Chamorro
+ * Usage: npm run ws:dev   (port WS_PORT, 8080 by default)
  *
- * Es un proceso separado de Next.js porque las funciones serverless (Vercel) no mantienen
- * conexiones abiertas. Funcionamiento:
- * 1. El navegador pide un token a /api/notificaciones/token (requiere sesión).
- * 2. Abre ws://servidor?token=... ; en el HANDSHAKE se verifica el token y el origen (Origin).
- * 3. La API de Next.js llama a POST /publicar (con un secreto interno) cuando se publica una nota.
- * 4. El servidor envía el mensaje solo a las conexiones de ese usuario.
- * Ping/pong cada 30 s detecta conexiones muertas.
+ * It is a separate process from Next.js because serverless functions (Vercel) cannot keep
+ * connections open. How it works:
+ * 1. The browser requests a token from /api/notificaciones/token (requires a session).
+ * 2. It opens ws://server?token=... ; the token and the Origin are verified during the HANDSHAKE.
+ * 3. The Next.js API calls POST /publicar (with an internal secret) when a grade is published.
+ * 4. The server sends the message only to that user's connections.
+ * Ping/pong every 30 s detects dead connections.
  */
 import http from "node:http";
 import crypto from "node:crypto";
@@ -16,9 +16,9 @@ import { WebSocketServer, WebSocket } from "ws";
 import { jwtVerify } from "jose";
 
 try {
-  process.loadEnvFile(); // carga .env (Node 20.12+)
+  process.loadEnvFile(); // loads .env (Node 20.12+)
 } catch {
-  /* en producción las variables vienen del entorno */
+  /* in production the variables come from the environment */
 }
 
 const PUERTO = Number(process.env.PORT ?? process.env.WS_PORT ?? 8080);
@@ -27,7 +27,7 @@ const SECRETO_INTERNO = process.env.WS_INTERNAL_SECRET ?? "";
 const ORIGENES = (process.env.ALLOWED_ORIGINS ?? "http://localhost:3000").split(",").map((o) => o.trim());
 
 if (!process.env.WS_TOKEN_SECRET || !SECRETO_INTERNO) {
-  console.error("Faltan WS_TOKEN_SECRET o WS_INTERNAL_SECRET en .env");
+  console.error("WS_TOKEN_SECRET or WS_INTERNAL_SECRET is missing in .env");
   process.exit(1);
 }
 
@@ -54,7 +54,7 @@ function secretoCorrecto(recibido: string) {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
-// ---------- HTTP: endpoint interno /publicar y /salud ----------
+// ---------- HTTP: internal /publicar and /salud endpoints ----------
 const servidor = http.createServer((req, res) => {
   if (req.method === "GET" && req.url === "/salud") {
     res.writeHead(200, { "Content-Type": "application/json" });
@@ -70,7 +70,7 @@ const servidor = http.createServer((req, res) => {
     let cuerpo = "";
     req.on("data", (parte: Buffer) => {
       cuerpo += parte;
-      if (cuerpo.length > 10_000) req.destroy(); // límite de tamaño
+      if (cuerpo.length > 10_000) req.destroy(); // size limit
     });
     req.on("end", () => {
       try {
@@ -89,7 +89,7 @@ const servidor = http.createServer((req, res) => {
 });
 
 // ---------- WebSocket ----------
-const wss = new WebSocketServer({ noServer: true, maxPayload: 4 * 1024 }); // mensajes de máximo 4 KB
+const wss = new WebSocketServer({ noServer: true, maxPayload: 4 * 1024 }); // messages of at most 4 KB
 
 servidor.on("upgrade", async (req, socket, head) => {
   const rechazar = (codigo: number, texto: string) => {
@@ -97,11 +97,11 @@ servidor.on("upgrade", async (req, socket, head) => {
     socket.destroy();
   };
 
-  // 1. Origen permitido (evita que otro sitio abra conexiones con el navegador del usuario).
+  // 1. Allowed origin (prevents another site from opening connections with the user's browser).
   const origen = req.headers.origin;
   if (origen && !ORIGENES.includes(origen)) return rechazar(403, "Forbidden");
 
-  // 2. Token firmado y vigente.
+  // 2. Signed, unexpired token.
   const token = new URL(req.url ?? "/", "http://localhost").searchParams.get("token");
   if (!token) return rechazar(401, "Unauthorized");
   try {
@@ -119,21 +119,21 @@ function alConectar(ws: Conexion, usuarioId: string) {
   const conexiones = conexionesPorUsuario.get(usuarioId) ?? new Set<Conexion>();
   conexiones.add(ws);
   conexionesPorUsuario.set(usuarioId, conexiones);
-  console.log(`[ws] conectado ${usuarioId} (${conexiones.size} pestaña/s)`);
+  console.log(`[ws] connected ${usuarioId} (${conexiones.size} tab(s))`);
 
   ws.send(JSON.stringify({ tipo: "bienvenida", datos: { conectadoEn: new Date().toISOString() } }));
 
   ws.on("pong", () => (ws.vivo = true));
-  // El cliente no necesita enviar datos; cualquier mensaje se ignora (no se confía en él).
+  // The client does not need to send data; any message is ignored (it is not trusted).
   ws.on("message", () => undefined);
   ws.on("close", () => {
     conexiones.delete(ws);
     if (conexiones.size === 0) conexionesPorUsuario.delete(usuarioId);
-    console.log(`[ws] desconectado ${usuarioId}`);
+    console.log(`[ws] disconnected ${usuarioId}`);
   });
 }
 
-// Latido: si una conexión no responde al ping en 30 s, se cierra.
+// Heartbeat: if a connection does not answer the ping within 30 s, it is closed.
 const latido = setInterval(() => {
   for (const ws of wss.clients as Set<Conexion>) {
     if (!ws.vivo) {
@@ -146,4 +146,4 @@ const latido = setInterval(() => {
 }, 30_000);
 wss.on("close", () => clearInterval(latido));
 
-servidor.listen(PUERTO, () => console.log(`[ws] servidor WebSocket en ws://localhost:${PUERTO}`));
+servidor.listen(PUERTO, () => console.log(`[ws] WebSocket server at ws://localhost:${PUERTO}`));

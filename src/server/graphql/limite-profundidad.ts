@@ -1,6 +1,6 @@
 /**
- * Regla de validación: limita la profundidad de las consultas GraphQL.
- * Evita consultas anidadas enormes que saturen el servidor (OWASP A06, denegación de servicio).
+ * Validation rule: limits the depth of GraphQL queries.
+ * Prevents huge nested queries from overloading the server (OWASP A06, denial of service).
  */
 import { GraphQLError, Kind, type ASTNode, type ValidationRule } from "graphql";
 
@@ -16,7 +16,7 @@ export function limiteDeProfundidad(maximo: number): ValidationRule {
     OperationDefinition(nodo) {
       const p = profundidad(nodo);
       if (p > maximo) {
-        contexto.reportError(new GraphQLError(`La consulta es demasiado profunda (${p}). Máximo permitido: ${maximo}.`));
+        contexto.reportError(new GraphQLError(`The query is too deep (${p}). Maximum allowed: ${maximo}.`));
       }
     },
   });

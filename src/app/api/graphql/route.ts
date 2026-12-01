@@ -1,6 +1,6 @@
 /**
- * Endpoint GraphQL – Responsable: Sarith Chamorro
- * POST /api/graphql   (en desarrollo, GET abre GraphiQL para probar consultas en el navegador)
+ * GraphQL endpoint – Owner: Sarith Chamorro
+ * POST /api/graphql   (in development, GET opens GraphiQL to try queries in the browser)
  */
 import { createYoga, type Plugin } from "graphql-yoga";
 import { obtenerUsuario } from "@/server/authz";
@@ -20,14 +20,14 @@ const yoga = createYoga<object, Contexto>({
   graphqlEndpoint: "/api/graphql",
   fetchAPI: { Response },
   graphiql: process.env.NODE_ENV !== "production",
-  // La sesión se lee de la cookie en cada petición.
+  // The session is read from the cookie on every request.
   context: async () => ({ usuario: await obtenerUsuario() }),
   plugins: [controlProfundidad],
 });
 
 async function manejar(req: Request) {
   try {
-    verificarOrigen(req); // CSRF: GraphQL acepta POST con cookies
+    verificarOrigen(req); // CSRF: GraphQL accepts POST with cookies
     return await yoga.handleRequest(req, {});
   } catch (error) {
     return respuestaDeError(error);

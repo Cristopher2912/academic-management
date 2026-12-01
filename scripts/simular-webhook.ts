@@ -1,12 +1,12 @@
 /**
- * Simulador del proveedor de correo/SMS – Responsable: Sarith Chamorro
- * Uso: npm run webhook:simular            (usa la última notificación PENDIENTE)
- *      npm run webhook:simular -- <id>    (una notificación concreta)
+ * Email/SMS provider simulator – Owner: Sarith Chamorro
+ * Usage: npm run webhook:simular            (uses the latest PENDIENTE notification)
+ *        npm run webhook:simular -- <id>    (a specific notification)
  *
- * Envía 3 peticiones a /api/webhooks/email para demostrar las validaciones:
- * 1. Evento válido y firmado       → 200 y la notificación pasa a ENTREGADA
- * 2. El MISMO evento otra vez      → 200 con duplicado: true (idempotencia)
- * 3. Evento con firma falsa        → 401
+ * Sends 3 requests to /api/webhooks/email to demonstrate the validations:
+ * 1. Valid, signed event           → 200 and the notification becomes ENTREGADA
+ * 2. The SAME event again          → 200 with duplicado: true (idempotency)
+ * 3. Event with a fake signature   → 401
  */
 import crypto from "node:crypto";
 import { PrismaClient } from "@prisma/client";
@@ -15,7 +15,7 @@ import { firmar } from "../src/server/webhook-firma";
 try {
   process.loadEnvFile();
 } catch {
-  /* sin .env */
+  /* no .env */
 }
 
 const URL_APP = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
@@ -31,13 +31,13 @@ async function enviar(descripcion: string, cuerpo: string, firma: string, timest
 }
 
 async function main() {
-  if (!SECRETO) throw new Error("Falta WEBHOOK_SECRET en .env");
+  if (!SECRETO) throw new Error("WEBHOOK_SECRET is missing in .env");
   const prisma = new PrismaClient();
   const id =
     process.argv[2] ??
     (await prisma.notificacion.findFirst({ where: { estadoEntrega: "PENDIENTE" }, orderBy: { createdAt: "desc" } }))?.id;
   await prisma.$disconnect();
-  if (!id) throw new Error("No hay notificaciones PENDIENTES. Publica una nota primero.");
+  if (!id) throw new Error("There are no PENDIENTE notifications. Publish a grade first.");
 
   const cuerpo = JSON.stringify({
     id: `evt_${crypto.randomUUID()}`,
@@ -47,10 +47,10 @@ async function main() {
   const timestamp = String(Math.floor(Date.now() / 1000));
   const firma = firmar(cuerpo, timestamp, SECRETO);
 
-  console.log(`Notificación: ${id}\n`);
-  await enviar("1. Evento válido", cuerpo, firma, timestamp);
-  await enviar("2. Mismo evento (duplicado)", cuerpo, firma, timestamp);
-  await enviar("3. Firma falsa", cuerpo, "0".repeat(64), timestamp);
+  console.log(`Notification: ${id}\n`);
+  await enviar("1. Valid event", cuerpo, firma, timestamp);
+  await enviar("2. Same event (duplicate)", cuerpo, firma, timestamp);
+  await enviar("3. Fake signature", cuerpo, "0".repeat(64), timestamp);
 }
 
 main().catch((e) => {
