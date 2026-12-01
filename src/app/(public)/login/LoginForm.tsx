@@ -1,17 +1,17 @@
 "use client";
-// Accessible sign-in form with labels, autocomplete, and announced errors.
+// Accessible sign-in form: labels, autocomplete, and announced errors (role="alert").
 import { useActionState } from "react";
 import { signInAction, type LoginState } from "./actions";
 
 const initialState: LoginState = {};
 
 export function LoginForm() {
-  const [state, action, submitting] = useActionState(signInAction, initialState);
+  const [state, action, isPending] = useActionState(signInAction, initialState);
 
   return (
     <form action={action} className="flex flex-col gap-4" noValidate>
       <div className="flex flex-col gap-1">
-        <label htmlFor="email" className="text-sm font-medium">University email</label>
+        <label htmlFor="email" className="text-sm font-medium">Institutional email</label>
         <input
           id="email"
           name="email"
@@ -46,10 +46,10 @@ export function LoginForm() {
 
       <button
         type="submit"
-        disabled={submitting}
+        disabled={isPending}
         className="min-h-11 rounded-lg bg-brand-700 font-semibold text-white transition hover:bg-brand-900 disabled:opacity-60"
       >
-        {submitting ? "Signing in..." : "Sign in"}
+        {isPending ? "Signing in..." : "Sign in"}
       </button>
     </form>
   );
