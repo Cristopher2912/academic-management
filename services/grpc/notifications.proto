@@ -1,0 +1,35 @@
+// gRPC contract between microservices — Sarith Chamorro
+// grades-service (client) calls notifications-service (server).
+// Protocol Buffers: typed binary messages transmitted over HTTP/2.
+syntax = "proto3";
+
+package academic;
+
+service Notifications {
+  // UNARY call: one request and one response.
+  rpc SendNotice (NoticeRequest) returns (NoticeReply);
+  // SERVER STREAMING: one request and multiple responses over time.
+  rpc WatchDelivery (DeliveryFilter) returns (stream DeliveryEvent);
+}
+
+message NoticeRequest {
+  string student_id = 1;  // notification recipient
+  string title = 2;
+  string text = 3;
+}
+
+message NoticeReply {
+  string id = 1;          // ID of the created notification
+  string status = 2;      // PENDING
+  string created_at = 3;
+}
+
+message DeliveryFilter {
+  string notice_id = 1;
+}
+
+message DeliveryEvent {
+  string notice_id = 1;
+  string status = 2;      // PENDING → SENT → DELIVERED
+  string at = 3;
+}
