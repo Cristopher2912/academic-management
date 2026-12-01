@@ -1,16 +1,16 @@
-// Carga el .proto en tiempo de ejecución con @grpc/proto-loader (sin generar código).
+// Loads the .proto at runtime with @grpc/proto-loader (no code generation).
 import path from "node:path";
 import * as grpc from "@grpc/grpc-js";
 import * as protoLoader from "@grpc/proto-loader";
 
 try {
-  process.loadEnvFile(); // .env con GRPC_PORT y GRPC_TOKEN (Node 20.12+)
+  process.loadEnvFile(); // .env with GRPC_PORT and GRPC_TOKEN (Node 20.12+)
 } catch {
-  /* sin .env: se usan los valores por defecto */
+  /* no .env: the default values are used */
 }
 
 const definicion = protoLoader.loadSync(path.join(__dirname, "notificaciones.proto"), {
-  keepCase: false, // student_id → studentId en JavaScript
+  keepCase: false, // student_id → studentId in JavaScript
   longs: String,
   enums: String,
   defaults: true,

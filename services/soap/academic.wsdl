@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Contrato WSDL del servicio SOAP académico – Responsable: Sarith Chamorro
-  Estilo document/literal sobre SOAP 1.1 y HTTP.
-  Partes: types (esquema XSD) → message → portType (operación) → binding (cómo viaja) → service (dónde está).
+  WSDL contract of the academic SOAP service – Owner: Sarith Chamorro
+  document/literal style over SOAP 1.1 and HTTP.
+  Parts: types (XSD schema) → message → portType (operation) → binding (how it travels) → service (where it lives).
 -->
 <definitions name="AcademicService"
              targetNamespace="urn:uce:academic"
@@ -11,7 +11,7 @@
              xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
              xmlns:xsd="http://www.w3.org/2001/XMLSchema">
 
-  <!-- 1. TYPES: estructura de los datos que se intercambian -->
+  <!-- 1. TYPES: structure of the data exchanged -->
   <types>
     <xsd:schema targetNamespace="urn:uce:academic" elementFormDefault="qualified">
       <xsd:complexType name="Grade">
@@ -45,7 +45,7 @@
     </xsd:schema>
   </types>
 
-  <!-- 2. MESSAGES: mensajes de entrada y salida -->
+  <!-- 2. MESSAGES: input and output messages -->
   <message name="GetGradesInput">
     <part name="parameters" element="tns:GetGradesRequest"/>
   </message>
@@ -53,16 +53,16 @@
     <part name="parameters" element="tns:GetGradesResponse"/>
   </message>
 
-  <!-- 3. PORT TYPE: operaciones disponibles (la "interfaz") -->
+  <!-- 3. PORT TYPE: available operations (the "interface") -->
   <portType name="AcademicPortType">
     <operation name="GetGrades">
-      <documentation>Devuelve las notas y el promedio de un estudiante.</documentation>
+      <documentation>Returns a student's grades and average.</documentation>
       <input message="tns:GetGradesInput"/>
       <output message="tns:GetGradesOutput"/>
     </operation>
   </portType>
 
-  <!-- 4. BINDING: protocolo (SOAP sobre HTTP) y estilo (document/literal) -->
+  <!-- 4. BINDING: protocol (SOAP over HTTP) and style (document/literal) -->
   <binding name="AcademicBinding" type="tns:AcademicPortType">
     <soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
     <operation name="GetGrades">
@@ -72,7 +72,7 @@
     </operation>
   </binding>
 
-  <!-- 5. SERVICE: dirección (endpoint) donde se publica -->
+  <!-- 5. SERVICE: address (endpoint) where it is published -->
   <service name="AcademicService">
     <port name="AcademicPort" binding="tns:AcademicBinding">
       <soap:address location="http://localhost:8001/soap/academic"/>

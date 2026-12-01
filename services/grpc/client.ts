@@ -1,6 +1,6 @@
 /**
- * notas-service (cliente gRPC) – Responsable: Sarith Chamorro
- * Simula que el servicio de notas avisa al servicio de notificaciones al publicar una nota.
+ * notas-service (gRPC client) – Owner: Sarith Chamorro
+ * Simulates the grades service notifying the notifications service when a grade is published.
  */
 import * as grpc from "@grpc/grpc-js";
 
@@ -12,11 +12,11 @@ const cliente = new NotificacionesService(`localhost:${PUERTO_GRPC}`, grpc.crede
 const metadata = new grpc.Metadata();
 metadata.set("authorization", `Bearer ${TOKEN_GRPC}`);
 
-// Deadline: si no hay respuesta en 3 s, la llamada se cancela (no se queda colgada).
+// Deadline: if there is no answer within 3 s, the call is cancelled (it never hangs).
 const deadline = () => new Date(Date.now() + 3000);
 
 cliente.SendNotice(
-  { studentId: "jperez@uce.edu.ec", title: "Nota publicada", text: "Programación Web – Parcial 2: 9.50" },
+  { studentId: "jperez@uce.edu.ec", title: "Grade published", text: "Programación Web – Partial 2: 9.50" },
   metadata,
   { deadline: deadline() },
   (error: grpc.ServiceError | null, respuesta: { id: string; status: string; createdAt: string }) => {
@@ -24,17 +24,17 @@ cliente.SendNotice(
       console.error(`[notas-service] error ${grpc.status[error.code]}: ${error.details}`);
       process.exit(1);
     }
-    console.log("[notas-service] 1) Llamada UNARIA SendNotice →", respuesta);
+    console.log("[notas-service] 1) UNARY call SendNotice →", respuesta);
     console.log("[notas-service] 2) STREAMING WatchDelivery:");
 
     const stream = cliente.WatchDelivery({ noticeId: respuesta.id }, metadata);
-    stream.on("data", (evento: { status: string; at: string }) => console.log(`     evento → ${evento.status} (${evento.at})`));
+    stream.on("data", (evento: { status: string; at: string }) => console.log(`     event → ${evento.status} (${evento.at})`));
     stream.on("end", () => {
-      console.log("[notas-service] stream terminado.");
+      console.log("[notas-service] stream finished.");
       process.exit(0);
     });
     stream.on("error", (e: grpc.ServiceError) => {
-      console.error("[notas-service] error en stream:", e.details);
+      console.error("[notas-service] stream error:", e.details);
       process.exit(1);
     });
   },
