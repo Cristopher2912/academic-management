@@ -1,12 +1,12 @@
 /**
- * Cliente de Prisma (único para toda la app) – Responsable: Sarith Chamorro
+ * Prisma client (a single one for the whole app) – Owner: Sarith Chamorro
  *
- * En desarrollo, Next.js recarga los módulos en cada cambio. Si creáramos un
- * PrismaClient nuevo cada vez, se agotarían las conexiones a PostgreSQL.
- * Por eso se guarda una sola instancia en globalThis (patrón singleton).
+ * In development, Next.js reloads modules on every change. If we created a new
+ * PrismaClient each time, the PostgreSQL connections would run out.
+ * That is why a single instance is kept on globalThis (singleton pattern).
  *
- * Importante: este archivo solo debe importarse desde código del servidor
- * (Server Components, Route Handlers, Server Actions), nunca desde "use client".
+ * Important: this file must only be imported from server code
+ * (Server Components, Route Handlers, Server Actions), never from "use client".
  */
 import { PrismaClient } from "@prisma/client";
 
@@ -15,7 +15,7 @@ const globalParaPrisma = globalThis as unknown as { prisma?: PrismaClient };
 export const db =
   globalParaPrisma.prisma ??
   new PrismaClient({
-    // En desarrollo se muestran advertencias y errores; en producción solo errores.
+    // Development shows warnings and errors; production shows errors only.
     log: process.env.NODE_ENV === "development" ? ["warn", "error"] : ["error"],
   });
 

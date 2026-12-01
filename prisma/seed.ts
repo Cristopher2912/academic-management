@@ -1,13 +1,14 @@
 /**
- * Datos de prueba (seed) – Sistema de Gestión Académica
- * Responsable: Sarith Chamorro
+ * Seed data – Academic Management System
+ * Owner: Sarith Chamorro
  *
- * Uso: npm run db:seed
- * Borra los datos existentes y vuelve a crear un conjunto realista y reproducible:
- * 1 administrador, 3 docentes, 20 estudiantes, 3 carreras, 6 materias,
- * 80 matrículas, 160 notas, 640 registros de asistencia, anuncios y notificaciones.
+ * Usage: npm run db:seed
+ * Deletes the existing data and recreates a realistic, reproducible data set:
+ * 1 admin, 3 teachers, 20 students, 3 degree programs, 6 courses,
+ * 80 enrollments, 160 grades, 640 attendance records, announcements and notifications.
  *
- * Las contraseñas son SOLO de prueba y se guardan con hash bcrypt.
+ * The names, courses and announcements stay in Spanish because they are the
+ * university's real content. Passwords are for TESTING ONLY and are stored as bcrypt hashes.
  */
 import { PrismaClient, Rol, TipoNota, EstadoAsistencia } from "@prisma/client";
 import type { Materia, User } from "@prisma/client";
@@ -16,7 +17,7 @@ import bcrypt from "bcryptjs";
 const prisma = new PrismaClient();
 const PERIODO = "2026-2";
 
-// Generador pseudoaleatorio con semilla fija: el seed siempre produce los mismos datos.
+// Pseudo-random generator with a fixed seed: the seed always produces the same data.
 function crearAleatorio(semilla: number) {
   let s = semilla;
   return () => {
@@ -39,7 +40,7 @@ const estudiantes = [
   "Mishel Calderón", "Bryan Quishpe", "Karla Cárdenas", "Esteban Yánez", "Doménica Tapia",
 ];
 
-// Correo a partir del nombre: "Juan Pérez" → "jperez@uce.edu.ec"
+// Email built from the name: "Juan Pérez" → "jperez@uce.edu.ec"
 function correoDe(nombre: string) {
   const [primero, apellido] = nombre
     .normalize("NFD")
@@ -73,7 +74,7 @@ const carreras = [
   },
 ];
 
-// docente = índice en el arreglo de docentes
+// docente = index in the docentes (teachers) array
 const materias = [
   { codigo: "PW-701", nombre: "Programación Web", creditos: 4, docente: 0 },
   { codigo: "BD-702", nombre: "Bases de Datos Avanzadas", creditos: 4, docente: 1 },
@@ -101,7 +102,7 @@ const anuncios = [
   },
 ];
 
-// Nota entre 5.00 y 10.00 con dos decimales.
+// Grade between 5.00 and 10.00 with two decimals.
 const notaAleatoria = () => Math.round((5 + aleatorio() * 5) * 100) / 100;
 
 function estadoAsistenciaAleatorio(): EstadoAsistencia {
@@ -112,8 +113,8 @@ function estadoAsistenciaAleatorio(): EstadoAsistencia {
 }
 
 async function main() {
-  console.log("Limpiando datos anteriores...");
-  // Orden inverso a las dependencias para no violar llaves foráneas.
+  console.log("Clearing previous data...");
+  // Reverse dependency order so no foreign keys are violated.
   await prisma.auditoriaNota.deleteMany();
   await prisma.webhookEvento.deleteMany();
   await prisma.notificacion.deleteMany();
@@ -126,9 +127,9 @@ async function main() {
   await prisma.user.deleteMany();
 
   const password = process.env.SEED_PASSWORD ?? "Uce2026*Demo";
-  const passwordHash = await bcrypt.hash(password, 12); // coste 12 (MON-02)
+  const passwordHash = await bcrypt.hash(password, 12); // cost 12 (MON-02)
 
-  console.log("Creando usuarios...");
+  console.log("Creating users...");
   await prisma.user.create({
     data: { nombre: "Administrador General", email: "admin@uce.edu.ec", passwordHash, rol: Rol.ADMIN },
   });
@@ -143,7 +144,7 @@ async function main() {
   });
   const estudiantesCreados = await prisma.user.findMany({ where: { rol: Rol.ESTUDIANTE }, orderBy: { email: "asc" } });
 
-  console.log("Creando carreras y materias...");
+  console.log("Creating degree programs and courses...");
   const carreraSistemas = await prisma.carrera.create({ data: carreras[0] });
   await prisma.carrera.createMany({ data: carreras.slice(1) });
 
@@ -163,8 +164,8 @@ async function main() {
     );
   }
 
-  console.log("Creando matrículas...");
-  // Cada estudiante se matricula en 4 de las 6 materias (rotando), así todas tienen estudiantes.
+  console.log("Creating enrollments...");
+  // Each student enrolls in 4 of the 6 courses (rotating), so every course has students.
   const datosMatriculas = estudiantesCreados.flatMap((est, i) =>
     [0, 1, 2, 3].map((k) => ({
       estudianteId: est.id,
@@ -175,7 +176,7 @@ async function main() {
   await prisma.matricula.createMany({ data: datosMatriculas });
   const matriculas = await prisma.matricula.findMany({ include: { materia: true } });
 
-  console.log("Creando notas y asistencia...");
+  console.log("Creating grades and attendance...");
   const datosNotas = matriculas.flatMap((mat) =>
     [TipoNota.PARCIAL1, TipoNota.PARCIAL2].map((tipo) => ({
       matriculaId: mat.id,
@@ -186,35 +187,35 @@ async function main() {
   );
   await prisma.nota.createMany({ data: datosNotas });
 
-  // 8 clases, una por semana, desde el lunes 5 de octubre de 2026.
+  // 8 classes, one per week, starting Monday, October 5, 2026.
   const fechas = Array.from({ length: 8 }, (_, i) => new Date(Date.UTC(2026, 9, 5 + i * 7)));
   const datosAsistencia = matriculas.flatMap((mat) =>
     fechas.map((fecha) => ({ matriculaId: mat.id, fecha, estado: estadoAsistenciaAleatorio() })),
   );
   await prisma.asistencia.createMany({ data: datosAsistencia });
 
-  console.log("Creando anuncios y notificaciones...");
+  console.log("Creating announcements and notifications...");
   await prisma.anuncio.createMany({ data: anuncios });
 
   await prisma.notificacion.createMany({
     data: estudiantesCreados.slice(0, 5).map((est) => ({
       usuarioId: est.id,
-      titulo: "Nota publicada",
-      mensaje: "Se publicó tu nota del segundo parcial de Programación Web.",
+      titulo: "Grade published",
+      mensaje: "Your Partial 2 grade in Programación Web was published.",
       estadoEntrega: "ENTREGADA" as const,
     })),
   });
 
-  console.log("Listo:");
-  console.log(`  Usuarios: ${await prisma.user.count()}`);
-  console.log(`  Materias: ${materiasCreadas.length} | Matrículas: ${matriculas.length}`);
-  console.log(`  Notas: ${datosNotas.length} | Asistencias: ${datosAsistencia.length}`);
-  console.log(`  Contraseña de prueba de todos los usuarios: ${password}`);
+  console.log("Done:");
+  console.log(`  Users: ${await prisma.user.count()}`);
+  console.log(`  Courses: ${materiasCreadas.length} | Enrollments: ${matriculas.length}`);
+  console.log(`  Grades: ${datosNotas.length} | Attendance: ${datosAsistencia.length}`);
+  console.log(`  Test password for every user: ${password}`);
 }
 
 main()
   .catch((e) => {
-    console.error("Error en el seed:", e);
+    console.error("Seed error:", e);
     process.exit(1);
   })
   .finally(() => prisma.$disconnect());

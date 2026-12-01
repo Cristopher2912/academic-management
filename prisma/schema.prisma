@@ -1,9 +1,9 @@
 // =====================================================================
-// Modelo de datos – Sistema de Gestión Académica
-// Responsable: Sarith Chamorro (backend e integraciones)
+// Data model – Academic Management System
+// Owner: Sarith Chamorro (backend and integrations)
 //
-// Prisma traduce este archivo a tablas de PostgreSQL. Todas las consultas
-// que hace Prisma son parametrizadas, lo que previene inyección SQL (MON-04).
+// Prisma turns this file into PostgreSQL tables. Every query Prisma runs
+// is parameterized, which prevents SQL injection (MON-04).
 // =====================================================================
 
 generator client {
@@ -15,9 +15,9 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// ---------- Enumeraciones ----------
+// ---------- Enums ----------
 
-/// Roles de la aplicación (RF-02): definen qué puede hacer cada usuario.
+/// Application roles (RF-02): they define what each user can do.
 enum Rol {
   ADMIN
   DOCENTE
@@ -36,21 +36,21 @@ enum EstadoAsistencia {
   ATRASO
 }
 
-/// Estado que informa el proveedor de correo/SMS mediante el webhook.
+/// Status reported by the email/SMS provider through the webhook.
 enum EstadoEntrega {
   PENDIENTE
   ENTREGADA
   FALLIDA
 }
 
-// ---------- Entidades ----------
+// ---------- Entities ----------
 
-/// Usuario del sistema. El mismo modelo sirve para los tres roles.
+/// System user. The same model serves all three roles.
 model User {
   id           String   @id @default(cuid())
   nombre       String
   email        String   @unique
-  /// Hash bcrypt de la contraseña. Nunca se guarda la contraseña en texto plano (A04).
+  /// bcrypt hash of the password. The password is never stored in plain text (A04).
   passwordHash String
   rol          Rol      @default(ESTUDIANTE)
   activo       Boolean  @default(true)
@@ -67,7 +67,7 @@ model User {
   @@index([nombre])
 }
 
-/// Carrera universitaria. Alimenta la página pública /carreras (SSG).
+/// University degree program. Feeds the public page /carreras (SSG).
 model Carrera {
   id                String    @id @default(cuid())
   slug              String    @unique
@@ -78,7 +78,7 @@ model Carrera {
   materias          Materia[]
 }
 
-/// Materia o asignatura que dicta un docente.
+/// Course taught by a teacher.
 model Materia {
   id        String   @id @default(cuid())
   codigo    String   @unique
@@ -98,7 +98,7 @@ model Materia {
   @@index([nombre])
 }
 
-/// Relación estudiante–materia en un periodo académico.
+/// Student–course relation in an academic term.
 model Matricula {
   id           String   @id @default(cuid())
   estudianteId String
@@ -111,12 +111,12 @@ model Matricula {
   notas       Nota[]
   asistencias Asistencia[]
 
-  /// Un estudiante no puede matricularse dos veces en la misma materia y periodo.
+  /// A student cannot enroll twice in the same course and term.
   @@unique([estudianteId, materiaId, periodo])
   @@index([materiaId, periodo])
 }
 
-/// Calificación de 0 a 10 con dos decimales.
+/// Grade from 0 to 10 with two decimals.
 model Nota {
   id              String   @id @default(cuid())
   matriculaId     String
@@ -130,11 +130,11 @@ model Nota {
   registradaPor User            @relation("NotasRegistradas", fields: [registradaPorId], references: [id], onDelete: Restrict)
   auditorias    AuditoriaNota[]
 
-  /// Solo una nota de cada tipo por matrícula.
+  /// Only one grade of each type per enrollment.
   @@unique([matriculaId, tipo])
 }
 
-/// Registro de asistencia de un estudiante en una fecha.
+/// A student's attendance record on a date.
 model Asistencia {
   id          String           @id @default(cuid())
   matriculaId String
@@ -146,7 +146,7 @@ model Asistencia {
   @@unique([matriculaId, fecha])
 }
 
-/// Notificación para un usuario (interfaz + correo/SMS).
+/// Notification for a user (UI + email/SMS).
 model Notificacion {
   id            String        @id @default(cuid())
   usuarioId     String
@@ -161,7 +161,7 @@ model Notificacion {
   @@index([usuarioId, leida])
 }
 
-/// Anuncio institucional. Alimenta la página pública /anuncios (ISR).
+/// Institutional announcement. Feeds the public page /anuncios (ISR).
 model Anuncio {
   id          String   @id @default(cuid())
   titulo      String
@@ -171,8 +171,8 @@ model Anuncio {
   @@index([publicadoEn])
 }
 
-/// Registro de auditoría de SOLO AGREGAR: cada cambio de nota queda guardado
-/// con quién lo hizo, cuándo y el valor anterior y nuevo (A09, integridad de notas).
+/// APPEND-ONLY audit log: every grade change is stored with who made it,
+/// when, and the previous and new values (A09, grade integrity).
 model AuditoriaNota {
   id            String   @id @default(cuid())
   notaId        String?
@@ -182,15 +182,15 @@ model AuditoriaNota {
   accion        String
   fecha         DateTime @default(now())
 
-  /// Si la nota se elimina, la auditoría se conserva (notaId pasa a null).
+  /// If the grade is deleted, the audit record is kept (notaId becomes null).
   nota    Nota? @relation(fields: [notaId], references: [id], onDelete: SetNull)
   usuario User  @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
 
   @@index([notaId])
 }
 
-/// Eventos de webhook ya procesados. Guardar el id del proveedor permite
-/// ignorar duplicados (idempotencia), porque los proveedores reintentan.
+/// Webhook events already processed. Storing the provider's id lets us
+/// ignore duplicates (idempotency), because providers retry.
 model WebhookEvento {
   id         String   @id
   tipo       String
