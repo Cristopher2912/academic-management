@@ -1,4 +1,4 @@
-// Add the user ID and role to Auth.js session types.
+// Adds id and role to Auth.js session types.
 import type { Role } from "@prisma/client";
 import type { DefaultSession } from "next-auth";
 

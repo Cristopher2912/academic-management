@@ -1,35 +1,35 @@
 "use server";
-/** Sign-in Server Action — Kevin Tenorio. Validate with Zod, limit failed attempts by IP, and return generic authentication errors. */
+/**
+ * Sign-in Server Action – Owner: Kevin Tenorio
+ * 1. Validates input with Zod on the server (MON-01).
+ * 2. Limits to 5 attempts per minute per IP (MON-02, OWASP A07: brute force).
+ * 3. Calls Auth.js; on failure, returns a generic error message.
+ */
 import { AuthError } from "next-auth";
 import { headers } from "next/headers";
 import { signIn, signOut } from "@/auth";
 import { loginSchema } from "@/lib/validation/auth";
-import { checkRateLimit, ipFromHeaders } from "@/server/rate-limit";
+import { ipFromHeaders, rateLimit } from "@/server/rate-limit";
 
 export type LoginState = { error?: string };
 
-const MAX_FAILURES = 5;
+export async function signInAction(_prev: LoginState, formData: FormData): Promise<LoginState> {
+  const parsed = loginSchema.safeParse({ email: formData.get("email"), password: formData.get("password") });
+  if (!parsed.success) return { error: "Enter a valid email and a password of at least 8 characters." };
 
-export async function signInAction(_previous: LoginState, formData: FormData): Promise<LoginState> {
-  const data = loginSchema.safeParse({ email: formData.get("email"), password: formData.get("password") });
-  if (!data.success) return { error: "Enter a valid email and a password with at least 8 characters." };
-
-  const key = `login:${ipFromHeaders(await headers())}`;
-  const state = checkRateLimit(key, MAX_FAILURES);
-  if (state.blocked) {
-    return { error: `Too many attempts. Wait ${state.retryAfter} seconds and try again.` };
+  const ip = ipFromHeaders(await headers());
+  const limit = rateLimit(`login:${ip}`, 5, 60_000);
+  if (!limit.allowed) {
+    return { error: `Too many attempts. Wait ${limit.retryAfter} seconds and try again.` };
   }
 
   try {
-    // Auth.js creates the session cookie and redirects after successful sign-in.
-    await signIn("credentials", { ...data.data, redirectTo: "/dashboard" });
+    // If valid, Auth.js sets the session cookie and redirects (throws an internal redirect).
+    await signIn("credentials", { ...parsed.data, redirectTo: "/dashboard" });
     return {};
   } catch (error) {
-    if (error instanceof AuthError) {
-      // authorize() also records failures through the HTTP callback.
-      return { error: "Incorrect email or password." };
-    }
-    throw error; // Allow the successful sign-in redirect to propagate.
+    if (error instanceof AuthError) return { error: "Invalid email or password." };
+    throw error; // success redirect must propagate
   }
 }
 

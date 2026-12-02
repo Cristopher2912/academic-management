@@ -1,6 +1,12 @@
 import type { NextConfig } from "next";
 
-
+/**
+ * Next.js configuration + security headers – Kevin Tenorio (MON-07, OWASP A02)
+ *
+ * CSP: only allows loading resources from the site itself. 'unsafe-inline' in scripts and styles
+ * is required for Next.js hydration scripts and Emotion styles (Chakra/MUI);
+ * the stricter alternative is a nonce-based CSP generated in proxy.ts (documented in docs/security.md).
+ */
 const isDevelopment = process.env.NODE_ENV !== "production";
 const wsUrl = process.env.NEXT_PUBLIC_WS_URL ?? "ws://localhost:8080";
 
@@ -17,7 +23,7 @@ const csp = [
   "form-action 'self'",
 ].join("; ");
 
-const cabecerasDeSeguridad = [
+const securityHeaders = [
   { key: "Content-Security-Policy", value: csp },
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
   { key: "X-Content-Type-Options", value: "nosniff" },
@@ -28,11 +34,11 @@ const cabecerasDeSeguridad = [
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
-  poweredByHeader: false,
-
+  poweredByHeader: false, // do not advertise the server technology
+  // Packages used only on the server (not bundled for the browser).
   serverExternalPackages: ["@prisma/client", "bcryptjs", "soap", "@grpc/grpc-js"],
   async headers() {
-    return [{ source: "/(.*)", headers: cabecerasDeSeguridad }];
+    return [{ source: "/(.*)", headers: securityHeaders }];
   },
 };
 

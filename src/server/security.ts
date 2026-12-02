@@ -1,7 +1,9 @@
 /**
- * Browser and API security — Kevin Tenorio (MON-07).
- * CSRF: session cookies use SameSite=Lax; mutating requests must have an allowed origin.
- * CORS: private APIs accept only origins listed in ALLOWED_ORIGINS.
+ * Browser and API security – Owner: Kevin Tenorio (MON-07)
+ *
+ * CSRF: session cookies use SameSite=Lax and, in addition, every state-changing
+ * request (POST, PUT, PATCH, DELETE) must come from an allowed origin.
+ * CORS: the private API only responds to origins listed in ALLOWED_ORIGINS.
  */
 import { HttpError } from "@/lib/errors";
 
@@ -12,11 +14,11 @@ export function allowedOrigins(): string[] {
     .filter(Boolean);
 }
 
-/** Return 403 when a mutating request comes from a disallowed origin. */
+/** Throws 403 if a state-changing request arrives from a disallowed origin. */
 export function verifyOrigin(req: Request) {
   if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return;
   const origin = req.headers.get("origin");
-  // Without an Origin header, the client is not a browser (for example, a script or test). The session
+  // No Origin header: not a browser request (e.g., a script or test). The session
   // is still required, so there is no CSRF risk.
   if (!origin) return;
   if (!allowedOrigins().includes(origin)) {
@@ -24,7 +26,7 @@ export function verifyOrigin(req: Request) {
   }
 }
 
-/** CORS headers for private APIs: known origins with credentials. */
+/** CORS headers for the private API (known origins only, with credentials). */
 export function corsHeaders(req: Request): Record<string, string> {
   const origin = req.headers.get("origin");
   if (!origin || !allowedOrigins().includes(origin)) return {};
@@ -37,7 +39,7 @@ export function corsHeaders(req: Request): Record<string, string> {
   };
 }
 
-/** Headers for the public, read-only Jamstack API without credentials. */
+/** Headers for the public read-only API (Jamstack module): without credentials. */
 export const publicCorsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET,OPTIONS",

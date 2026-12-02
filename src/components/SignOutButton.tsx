@@ -1,4 +1,4 @@
-// Sign-out Server Action form (RF-01), available without JavaScript.
+// Sign-out button (RF-01). It is a form with a Server Action: works even without JavaScript.
 import { signOutAction } from "@/app/(public)/login/actions";
 
 export function SignOutButton() {
