@@ -1,0 +1,16 @@
+# WebSocket server deployment on Render (Vercel does not keep connections open).
+services:
+  - type: web
+    name: academic-management-ws
+    runtime: node
+    plan: free
+    buildCommand: npm ci
+    startCommand: npx tsx ws-server/index.ts
+    healthCheckPath: /salud
+    envVars:
+      - key: WS_TOKEN_SECRET
+        sync: false
+      - key: WS_INTERNAL_SECRET
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false
