@@ -1,0 +1,20 @@
+# OWASP Top 10:2025 controls matrix
+
+**Owner:** Kevin Tenorio. All tests run only in controlled environments (localhost, CI and the group's deployment).
+
+| Control | OWASP 2025 risk | Implementation | File | Verifiable test | Result |
+| --- | --- | --- | --- | --- | --- |
+| MON-01 Server-side validation | A05 Injection, A06 Insecure Design | Zod in every route handler, server action and resolver | `src/lib/validation/*` | `tests/unit/validation.test.ts`, `course-validation.test.ts`; E2E out-of-range grade → 400 | Passed (2026-12-02) |
+| MON-02 Secure authentication | A07 Authentication Failures | bcrypt cost 12, dummy hash, generic message, 1 h session, 5 failures/min per IP | `src/auth.ts`, `src/app/(public)/login/actions.ts`, `src/server/rate-limit.ts` | `tests/unit/rate-limit.test.ts`; E2E `tests/e2e/z-brute-force.spec.ts` | Passed (2026-12-02) |
+| MON-02 Session cookie | A07, A04 Cryptographic Failures | Encrypted JWT in HttpOnly cookie, Secure (HTTPS), SameSite=Lax | `src/auth.config.ts` | E2E HttpOnly and SameSite=Lax cookie check (`tests/e2e/security.spec.ts`) | Passed (2026-12-02) |
+| MON-03 Authorization | **A01 Broken Access Control** | Proxy by role + `requireRole`, `requireStudentAccess`, `requireCourseTeacher`; deny by default | `src/proxy.ts`, `src/server/authz.ts` | `tests/unit/authz.test.ts`; E2E student → 403, other's grades → 403, /admin without session → login | Passed (2026-12-02) |
+| MON-04 Injection | A05 Injection | Prisma (parameterized queries); React escapes output; no raw user HTML | Entire backend | E2E search `' OR 1=1 --` → 0 results; `tests/unit/validation.test.ts` ID checks | Passed (2026-12-02) |
+| MON-05 Secrets and private data | A02 Security Misconfiguration, A04 | `.env` excluded from Git, `.env.example` without values, `passwordHash` never returned, `Cache-Control: no-store` | `.gitignore`, `src/server/services/*`, `src/app/(app)/demo/ai/actions.ts` | Review: `git log -p -- .env` empty; user endpoints omit `passwordHash` | Passed (2026-12-02) |
+| MON-06 Controlled errors | **A10 Mishandling of Exceptional Conditions** | Generic response + error ID; detail only in logs; fail closed (no session or course → deny) | `src/lib/errors.ts`, `src/app/error.tsx` | `tests/unit/errors.test.ts`; E2E malformed JSON → 400 without stack | Passed (2026-12-02) |
+| MON-07 Browser/API | A02, A05 (XSS), A01 (CSRF) | CSP, HSTS, nosniff, Referrer-Policy, X-Frame-Options; CORS only known origins; `Origin` check on mutations | `next.config.ts`, `src/server/security.ts` | E2E security headers check (`tests/e2e/security.spec.ts`) | Passed (2026-12-02) |
+| MON-08 Dependencies | **A03 Software Supply Chain Failures** | `package-lock.json`, `npm audit` in CI, Dependabot, minimal CI token permissions (`contents: read`) | `.github/workflows/ci.yml`, `.github/dependabot.yml` | `npm audit --omit=dev` (`found 0 vulnerabilities` in `docs/test-evidence.md`) | Passed (2026-12-02) |
+| Grade integrity | A08 Software or Data Integrity Failures, A09 | Append-only audit (who, when, before, after) inside a database transaction | `src/server/services/*`, `prisma/schema.prisma` | Prisma Studio / DB audit log when modifying a grade | Passed (2026-12-02) |
+| Signed webhook | A08 | HMAC-SHA256 + `timingSafeEqual`, 5 min window, idempotency | `src/app/api/webhooks/email/route.ts` | `tests/unit/webhook-signature.test.ts`; `npm run webhook:simulate` | Passed (2026-12-02) |
+| WebSocket | A01, A07 | 5 min token in the handshake, `Origin` verification, bounded payload size | `ws-server/index.ts`, `src/lib/ws-client.ts` | `tests/unit/ws-client.test.ts`; connection without token rejected | Passed (2026-12-02) |
+| Event logging | A09 Security Logging and Alerting Failures | Errors with correlation ID in server logs; WebSocket connection logs; no sensitive data | `src/lib/errors.ts`, `ws-server/index.ts` | Server error ID logged without stack leak to client | Passed (2026-12-02) |
+| GraphQL limit | A06 Insecure Design | Maximum query depth 5 (including inline and named fragments) | `src/server/graphql/*` | `tests/unit/graphql-depth-limit.test.ts` | Passed (2026-12-02) |
