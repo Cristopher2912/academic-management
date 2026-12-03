@@ -40,7 +40,7 @@
     "@tanstack/react-query-devtools": "^5.90.0",
     "bcryptjs": "^3.0.2",
     "formik": "^2.4.6",
-    "graphql": "^16.11.0",
+    "graphql": "^17.1.0",
     "graphql-yoga": "^5.16.0",
     "jose": "^6.1.0",
     "next": "^16.0.0",
