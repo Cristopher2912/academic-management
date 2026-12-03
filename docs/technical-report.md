@@ -82,4 +82,5 @@ AI assistant with documented limitations. See `docs/ux-design.md`.
 - Rate limiting uses an in-memory store per instance; multi-instance production deployments should use Redis.
 - External email/SMS delivery is simulated via a local signed webhook script (`npm run webhook:simulate`).
 - Content Security Policy currently allows `'unsafe-inline'`; future hardening can adopt per-request nonces.
+- **Deployment:** the application is delivered as runnable locally (README instructions) with a cloud PostgreSQL database on Neon. A full remote deployment was not performed because the WebSocket server needs an always-on host and Render's free plan sleeps after 15 minutes of inactivity, which would break the live notifications during the demonstration. The deployment steps for Vercel, Render and Neon are documented in `docs/deployment.md`.
 - Future enhancements: PDF report exports, coordinator role workflows and multi-instance WebSocket scaling with Redis Pub/Sub.
