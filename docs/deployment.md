@@ -38,7 +38,7 @@
 | `WEBHOOK_SECRET` | long random secret |
 | `AI_API_KEY` | optional |
 
-3. Deploy. Test `/`, `/careers`, `/announcements`, log in and the notification bell.
+3. Deploy. Test `/`, `/degree-programs`, `/announcements`, log in and the notification bell.
 
 ## 4. Jamstack
 
