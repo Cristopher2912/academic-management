@@ -1,0 +1,86 @@
+# Continuous integration – Kevin Tenorio
+# On every push and pull request: lint, unit tests, dependency audit, build and E2E tests.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read # least privilege for the pipeline token (OWASP A03)
+
+env:
+  DATABASE_URL: postgresql://academic:academic@localhost:5432/academic_management?schema=public
+  AUTH_SECRET: ci-only-secret-0123456789abcdef
+  AUTH_URL: http://localhost:3000
+  AUTH_TRUST_HOST: "true"
+  NEXT_PUBLIC_APP_URL: http://localhost:3000
+  ALLOWED_ORIGINS: http://localhost:3000
+  WS_PORT: "3001"
+  NEXT_PUBLIC_WS_URL: ws://localhost:3001
+  WS_INTERNAL_URL: http://localhost:3001
+  WS_INTERNAL_SECRET: ci-internal
+  WS_TOKEN_SECRET: ci-token-ws
+  WEBHOOK_SECRET: ci-webhook
+  SEED_PASSWORD: Uce2026*Demo
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - name: Dependency audit (MON-08)
+        run: npm audit --omit=dev --audit-level=high
+
+  e2e:
+    runs-on: ubuntu-latest
+    needs: quality
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: academic
+          POSTGRES_PASSWORD: academic
+          POSTGRES_DB: academic_management
+        ports:
+          - "5432:5432"
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx prisma migrate deploy
+      - run: npm run db:seed
+      - run: npm run build
+      - run: npm run typecheck
+      - run: npx playwright install --with-deps chromium
+      - name: Start WebSocket server
+        run: |
+          npx tsx ws-server/index.ts &
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:3001/health >/dev/null; then
+              echo "WebSocket server is ready"
+              break
+            fi
+            sleep 0.5
+          done
+      - run: npm run test:e2e
+        env:
+          CI: "true"
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report
+          retention-days: 7

@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+﻿import { expect, type Page } from "@playwright/test";
 
 export const PASSWORD = process.env.SEED_PASSWORD ?? "Uce2026*Demo";
 export const TEST_USERS = {
@@ -12,7 +12,7 @@ export const TEST_USERS = {
 
 export async function signInViaUI(page: Page, email: string, key = PASSWORD) {
   await page.goto("/login");
-  await page.getByLabel("University email").fill(email);
+  await page.getByLabel("Institutional email").fill(email);
   await page.getByLabel("Password").fill(key);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/dashboard/);
